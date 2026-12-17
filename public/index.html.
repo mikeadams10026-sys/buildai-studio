@@ -1,0 +1,439 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BuildAI Studio – AI App Builder</title>
+
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #10131b;
+      color: #f4f5fa;
+    }
+
+    header {
+      height: 70px;
+      padding: 0 5%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #171e2b;
+      border-bottom: 1px solid #30394b;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 21px;
+      font-weight: bold;
+    }
+
+    .logo {
+      width: 39px;
+      height: 39px;
+      display: grid;
+      place-items: center;
+      border-radius: 11px;
+      background: #b6f36b;
+      color: #17220d;
+      font-size: 23px;
+    }
+
+    .header-tag {
+      color: #b6f36b;
+      font-size: 12px;
+    }
+
+    main {
+      max-width: 1450px;
+      margin: 35px auto;
+      padding: 0 22px;
+    }
+
+    .intro {
+      text-align: center;
+      margin-bottom: 30px;
+    }
+
+    .intro h1 {
+      font-size: clamp(30px, 5vw, 49px);
+      margin-bottom: 12px;
+    }
+
+    .intro p {
+      color: #aab3c4;
+    }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: 370px minmax(0, 1fr);
+      gap: 20px;
+    }
+
+    .panel, .preview {
+      background: #171e2b;
+      border: 1px solid #30394b;
+      border-radius: 17px;
+      overflow: hidden;
+    }
+
+    .panel {
+      padding: 22px;
+    }
+
+    h2 {
+      font-size: 19px;
+      margin-top: 0;
+    }
+
+    .muted {
+      color: #aab3c4;
+      font-size: 13px;
+      line-height: 1.6;
+    }
+
+    textarea {
+      width: 100%;
+      height: 190px;
+      resize: vertical;
+      margin: 17px 0;
+      padding: 15px;
+      border-radius: 11px;
+      border: 1px solid #3a455b;
+      background: #0e1420;
+      color: white;
+      font: 14px Arial, sans-serif;
+      outline: none;
+    }
+
+    textarea:focus {
+      border-color: #b6f36b;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      border-radius: 9px;
+      padding: 11px 15px;
+      font-weight: bold;
+    }
+
+    button:disabled {
+      opacity: 0.6;
+      cursor: wait;
+    }
+
+    .generate {
+      width: 100%;
+      padding: 14px;
+      background: #b6f36b;
+      color: #17220d;
+      font-size: 15px;
+    }
+
+    .examples {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 14px;
+    }
+
+    .chip {
+      background: #273247;
+      color: #e2e7f0;
+      border: 1px solid #39445a;
+      border-radius: 20px;
+      padding: 8px 11px;
+      font-size: 12px;
+    }
+
+    #status {
+      min-height: 25px;
+      margin-top: 12px;
+      color: #b6f36b;
+      font-size: 13px;
+      overflow-wrap: anywhere;
+    }
+
+    .preview-head {
+      min-height: 60px;
+      padding: 10px 15px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      border-bottom: 1px solid #30394b;
+    }
+
+    .preview-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+
+    .secondary {
+      background: #293348;
+      color: white;
+    }
+
+    .canvas {
+      height: 630px;
+      background: white;
+      overflow: auto;
+    }
+
+    iframe {
+      width: 100%;
+      height: 100%;
+      border: none;
+      background: white;
+    }
+
+    .empty {
+      height: 100%;
+      display: grid;
+      place-items: center;
+      text-align: center;
+      color: #536078;
+      padding: 25px;
+    }
+
+    .empty strong {
+      display: block;
+      color: #263247;
+      margin-bottom: 10px;
+      font-size: 20px;
+    }
+
+    footer {
+      text-align: center;
+      padding: 30px;
+      color: #768196;
+      font-size: 12px;
+    }
+
+    @media (max-width: 850px) {
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+
+      .canvas {
+        height: 520px;
+      }
+
+      .preview-head {
+        align-items: flex-start;
+        flex-direction: column;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+<header>
+  <div class="brand">
+    <div class="logo">B</div>
+    BuildAI Studio
+  </div>
+  <div class="header-tag">AI APPLICATION BUILDER</div>
+</header>
+
+<main>
+
+  <section class="intro">
+    <h1>Build your ideas with AI.</h1>
+    <p>Describe your website or management system and let AI create a prototype.</p>
+  </section>
+
+  <section class="workspace">
+
+    <div class="panel">
+
+      <h2>What would you like to create?</h2>
+
+      <p class="muted">
+        Describe your application in ordinary language.
+        Explain the pages, features and design you need.
+      </p>
+
+      <textarea
+        id="prompt"
+        placeholder="Example: Create a school management system with student records, teacher accounts, attendance, fees, examination results and reports."
+      ></textarea>
+
+      <button class="generate" id="generate">
+        ✦ Generate my application
+      </button>
+
+      <div id="status"></div>
+
+      <h3>Try an example</h3>
+
+      <div class="examples">
+        <button class="chip" data-prompt="Build a school management system with students, teachers, attendance, fees and examination results. Use burgundy and gold.">
+          School
+        </button>
+
+        <button class="chip" data-prompt="Build a church management system with members, donations, departments, events and attendance. Use gold and cream.">
+          Church
+        </button>
+
+        <button class="chip" data-prompt="Build a hospital management system with patient records, appointments, doctors, billing and reports. Use blue and white.">
+          Hospital
+        </button>
+
+        <button class="chip" data-prompt="Build a real estate management system with properties, tenants, payments, agents and reports. Use forest green and gold.">
+          Real Estate
+        </button>
+      </div>
+
+      <p class="muted">
+        This first version generates front-end prototypes.
+        Real databases, user accounts and payments will be added
+        in later development stages.
+      </p>
+
+    </div>
+
+    <div class="preview">
+
+      <div class="preview-head">
+        <strong>Application preview</strong>
+
+        <div class="preview-actions">
+          <button class="secondary" id="desktop">Desktop</button>
+          <button class="secondary" id="mobile">Mobile</button>
+          <button class="secondary" id="download">Export HTML</button>
+        </div>
+      </div>
+
+      <div class="canvas" id="canvas">
+        <div class="empty">
+          <div>
+            <strong>Your application will appear here.</strong>
+            Describe your idea and click Generate my application.
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+  </section>
+
+</main>
+
+<footer>
+  BuildAI Studio · Turn your ideas into applications
+</footer>
+
+<script>
+  const promptBox = document.getElementById("prompt");
+  const generateButton = document.getElementById("generate");
+  const statusBox = document.getElementById("status");
+  const canvas = document.getElementById("canvas");
+
+  let generatedHTML = "";
+
+  document.querySelectorAll(".chip").forEach(button => {
+    button.addEventListener("click", () => {
+      promptBox.value = button.dataset.prompt;
+    });
+  });
+
+  generateButton.addEventListener("click", async () => {
+    const prompt = promptBox.value.trim();
+
+    if (!prompt) {
+      statusBox.textContent =
+        "Please describe the application you want to create.";
+      return;
+    }
+
+    generateButton.disabled = true;
+    generateButton.textContent = "Creating your application...";
+    statusBox.textContent = "AI is building your application...";
+
+    try {
+      const response = await fetch("/api/generate", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ prompt })
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Generation failed.");
+      }
+
+      generatedHTML = data.html;
+
+      showPreview();
+
+      statusBox.textContent =
+        "Your application prototype is ready!";
+
+    } catch (error) {
+      statusBox.textContent = error.message;
+
+    } finally {
+      generateButton.disabled = false;
+      generateButton.textContent = "✦ Generate my application";
+    }
+  });
+
+  function showPreview() {
+    canvas.innerHTML = "";
+
+    const frame = document.createElement("iframe");
+
+    frame.title = "Generated application preview";
+    frame.setAttribute("sandbox", "allow-scripts allow-forms");
+    frame.srcdoc = generatedHTML;
+
+    canvas.appendChild(frame);
+  }
+
+  document.getElementById("desktop").addEventListener("click", () => {
+    canvas.style.maxWidth = "100%";
+    canvas.style.margin = "0";
+  });
+
+  document.getElementById("mobile").addEventListener("click", () => {
+    canvas.style.maxWidth = "390px";
+    canvas.style.margin = "0 auto";
+  });
+
+  document.getElementById("download").addEventListener("click", () => {
+    if (!generatedHTML) {
+      statusBox.textContent =
+        "Generate an application before exporting.";
+      return;
+    }
+
+    const file = new Blob([generatedHTML], {
+      type: "text/html"
+    });
+
+    const url = URL.createObjectURL(file);
+    const link = document.createElement("a");
+
+    link.href = url;
+    link.download = "my-application.html";
+    link.click();
+
+    URL.revokeObjectURL(url);
+  });
+</script>
+
+</body>
+</html>
