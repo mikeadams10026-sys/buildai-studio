@@ -1,439 +1,64 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>BuildAI Studio – AI App Builder</title>
-
-  <style>
-    * { box-sizing: border-box; }
-
-    body {
-      margin: 0;
-      font-family: Arial, sans-serif;
-      background: #10131b;
-      color: #f4f5fa;
-    }
-
-    header {
-      height: 70px;
-      padding: 0 5%;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      background: #171e2b;
-      border-bottom: 1px solid #30394b;
-    }
-
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      font-size: 21px;
-      font-weight: bold;
-    }
-
-    .logo {
-      width: 39px;
-      height: 39px;
-      display: grid;
-      place-items: center;
-      border-radius: 11px;
-      background: #b6f36b;
-      color: #17220d;
-      font-size: 23px;
-    }
-
-    .header-tag {
-      color: #b6f36b;
-      font-size: 12px;
-    }
-
-    main {
-      max-width: 1450px;
-      margin: 35px auto;
-      padding: 0 22px;
-    }
-
-    .intro {
-      text-align: center;
-      margin-bottom: 30px;
-    }
-
-    .intro h1 {
-      font-size: clamp(30px, 5vw, 49px);
-      margin-bottom: 12px;
-    }
-
-    .intro p {
-      color: #aab3c4;
-    }
-
-    .workspace {
-      display: grid;
-      grid-template-columns: 370px minmax(0, 1fr);
-      gap: 20px;
-    }
-
-    .panel, .preview {
-      background: #171e2b;
-      border: 1px solid #30394b;
-      border-radius: 17px;
-      overflow: hidden;
-    }
-
-    .panel {
-      padding: 22px;
-    }
-
-    h2 {
-      font-size: 19px;
-      margin-top: 0;
-    }
-
-    .muted {
-      color: #aab3c4;
-      font-size: 13px;
-      line-height: 1.6;
-    }
-
-    textarea {
-      width: 100%;
-      height: 190px;
-      resize: vertical;
-      margin: 17px 0;
-      padding: 15px;
-      border-radius: 11px;
-      border: 1px solid #3a455b;
-      background: #0e1420;
-      color: white;
-      font: 14px Arial, sans-serif;
-      outline: none;
-    }
-
-    textarea:focus {
-      border-color: #b6f36b;
-    }
-
-    button {
-      cursor: pointer;
-      border: none;
-      border-radius: 9px;
-      padding: 11px 15px;
-      font-weight: bold;
-    }
-
-    button:disabled {
-      opacity: 0.6;
-      cursor: wait;
-    }
-
-    .generate {
-      width: 100%;
-      padding: 14px;
-      background: #b6f36b;
-      color: #17220d;
-      font-size: 15px;
-    }
-
-    .examples {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-      margin-top: 14px;
-    }
-
-    .chip {
-      background: #273247;
-      color: #e2e7f0;
-      border: 1px solid #39445a;
-      border-radius: 20px;
-      padding: 8px 11px;
-      font-size: 12px;
-    }
-
-    #status {
-      min-height: 25px;
-      margin-top: 12px;
-      color: #b6f36b;
-      font-size: 13px;
-      overflow-wrap: anywhere;
-    }
-
-    .preview-head {
-      min-height: 60px;
-      padding: 10px 15px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      border-bottom: 1px solid #30394b;
-    }
-
-    .preview-actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 7px;
-    }
-
-    .secondary {
-      background: #293348;
-      color: white;
-    }
-
-    .canvas {
-      height: 630px;
-      background: white;
-      overflow: auto;
-    }
-
-    iframe {
-      width: 100%;
-      height: 100%;
-      border: none;
-      background: white;
-    }
-
-    .empty {
-      height: 100%;
-      display: grid;
-      place-items: center;
-      text-align: center;
-      color: #536078;
-      padding: 25px;
-    }
-
-    .empty strong {
-      display: block;
-      color: #263247;
-      margin-bottom: 10px;
-      font-size: 20px;
-    }
-
-    footer {
-      text-align: center;
-      padding: 30px;
-      color: #768196;
-      font-size: 12px;
-    }
-
-    @media (max-width: 850px) {
-      .workspace {
-        grid-template-columns: 1fr;
-      }
-
-      .canvas {
-        height: 520px;
-      }
-
-      .preview-head {
-        align-items: flex-start;
-        flex-direction: column;
-      }
-    }
-  </style>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Choose and order a custom management system built with AI.">
+<title>BuildAI Studio — Your Management System, Built Around You</title>
+<style>
+:root{--bg:#0d1421;--panel:#172235;--line:#2a3850;--text:#f4f7fb;--muted:#b5c0d0;--lime:#b6f36b}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;font-family:Inter,Arial,sans-serif;background:var(--bg);color:var(--text)}
+a{color:inherit;text-decoration:none}button,input{font:inherit}button{cursor:pointer}
+.topbar{height:76px;padding:0 max(5%,calc((100% - 1200px)/2));display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);background:#111b2b}
+.brand{display:flex;align-items:center;gap:12px;font-size:20px;font-weight:800}.logo{height:40px;width:40px;border-radius:12px;display:grid;place-items:center;background:var(--lime);color:#17220d;font-size:24px}
+.nav{display:flex;align-items:center;gap:24px;color:var(--muted);font-size:14px}.nav a:hover{color:#fff}.nav-cta,.primary{background:var(--lime);color:#16210e;border:0;border-radius:10px;padding:12px 17px;font-weight:800}
+.hero{max-width:1200px;margin:auto;padding:86px 24px 65px;display:grid;grid-template-columns:1.1fr .9fr;gap:52px;align-items:center}
+.eyebrow{display:inline-flex;align-items:center;gap:8px;color:var(--lime);border:1px solid #435b36;background:#1d2d21;padding:8px 12px;border-radius:30px;font-size:12px;font-weight:800;letter-spacing:.06em}
+h1{font-size:clamp(39px,5.7vw,66px);line-height:1.04;letter-spacing:-.04em;margin:21px 0}.hero p{font-size:17px;line-height:1.7;color:var(--muted);max-width:610px}
+.hero-actions{display:flex;gap:13px;align-items:center;flex-wrap:wrap;margin-top:28px}.secondary{border:1px solid #526078;background:transparent;color:#fff;border-radius:10px;padding:12px 17px;font-weight:700}
+.hero-note{font-size:12px!important;margin-top:18px}.mock{border:1px solid #33445d;border-radius:23px;background:linear-gradient(145deg,#1a2940,#111a2a);padding:20px;box-shadow:0 25px 70px #0006}
+.mock-top{display:flex;justify-content:space-between;align-items:center;color:#b5c0d0;font-size:12px;margin-bottom:16px}.mock-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}.mock-card{border:1px solid #35445d;background:#1c2a40;border-radius:13px;padding:16px}.mock-card small{color:#aab7c9}.mock-card b{display:block;font-size:23px;margin-top:10px}.mock-chart{margin-top:12px;background:#1c2a40;border:1px solid #35445d;border-radius:13px;padding:15px;height:115px;display:flex;align-items:end;gap:9px}.mock-chart span{flex:1;border-radius:5px 5px 0 0;background:linear-gradient(#b6f36b,#5f9540);height:var(--h)}
+.trust{border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:17px 22px;text-align:center;color:#9eacbf;font-size:13px}
+.section{max-width:1200px;margin:auto;padding:76px 24px}.section-head{text-align:center;max-width:720px;margin:0 auto 35px}.section-head h2{font-size:clamp(28px,4vw,41px);margin:0 0 12px}.section-head p{color:var(--muted);line-height:1.65}
+.products{display:grid;grid-template-columns:repeat(4,1fr);gap:15px}.product{background:var(--panel);border:1px solid var(--line);border-radius:17px;padding:22px;display:flex;flex-direction:column;min-height:290px}.product-icon{height:46px;width:46px;display:grid;place-items:center;border-radius:13px;background:#263950;font-size:23px}.product h3{font-size:18px;margin:17px 0 9px}.product p{color:var(--muted);font-size:13px;line-height:1.6;min-height:60px}.price{font-size:19px;font-weight:850;margin:14px 0 18px}.price small{display:block;color:#9aa8bb;font-size:11px;font-weight:500;margin-top:4px}.buy{width:100%;margin-top:auto;border-radius:10px;border:0;background:var(--lime);color:#17220d;padding:12px;font-weight:800}.buy.free{background:#263950;color:#f5f7fb;border:1px solid #53647a}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:17px}.step{border:1px solid var(--line);border-radius:15px;padding:22px;background:#131e2e}.step-no{font-size:12px;color:var(--lime);font-weight:900}.step h3{margin:12px 0 8px}.step p{color:var(--muted);font-size:13px;line-height:1.65}
+.safe{background:#152235;border:1px solid #31445e;border-radius:17px;padding:22px;display:flex;gap:15px;align-items:flex-start}.safe p{margin:0;color:var(--muted);font-size:13px;line-height:1.6}
+footer{border-top:1px solid var(--line);padding:28px 24px;text-align:center;color:#93a1b4;font-size:12px}
+.modal{position:fixed;inset:0;background:#030712d9;display:none;align-items:center;justify-content:center;padding:18px;z-index:10}.modal.open{display:flex}.dialog{width:min(100%,540px);background:#172235;border:1px solid #40516a;border-radius:18px;padding:25px;max-height:92vh;overflow:auto;box-shadow:0 25px 80px #0009}.dialog-head{display:flex;justify-content:space-between;gap:18px;align-items:flex-start}.dialog h2{margin:0 0 8px}.close{border:0;background:#293a53;color:#fff;border-radius:9px;padding:8px 11px}.field{display:grid;gap:7px;margin:15px 0}.field label{font-size:13px;color:#d6deea}.field input{height:45px;border:1px solid #465773;border-radius:9px;background:#0f1928;color:#fff;padding:0 12px;outline:none}.field input:focus{border-color:var(--lime)}.form-note{color:#aab8cb;font-size:12px;line-height:1.5}.error{color:#ffb1a9;font-size:13px;min-height:20px}
+@media(max-width:900px){.hero{grid-template-columns:1fr;padding-top:60px}.mock{max-width:600px}.products{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:600px){.topbar{padding:0 17px}.nav a:not(.nav-cta){display:none}.hero{padding:48px 18px}.products,.steps{grid-template-columns:1fr}.section{padding:55px 18px}.product{min-height:0}.product p{min-height:0}.mock{padding:13px}.mock-card{padding:12px}}
+</style>
 </head>
-
 <body>
-
-<header>
-  <div class="brand">
-    <div class="logo">B</div>
-    BuildAI Studio
-  </div>
-  <div class="header-tag">AI APPLICATION BUILDER</div>
-</header>
-
-<main>
-
-  <section class="intro">
-    <h1>Build your ideas with AI.</h1>
-    <p>Describe your website or management system and let AI create a prototype.</p>
-  </section>
-
-  <section class="workspace">
-
-    <div class="panel">
-
-      <h2>What would you like to create?</h2>
-
-      <p class="muted">
-        Describe your application in ordinary language.
-        Explain the pages, features and design you need.
-      </p>
-
-      <textarea
-        id="prompt"
-        placeholder="Example: Create a school management system with student records, teacher accounts, attendance, fees, examination results and reports."
-      ></textarea>
-
-      <button class="generate" id="generate">
-        ✦ Generate my application
-      </button>
-
-      <div id="status"></div>
-
-      <h3>Try an example</h3>
-
-      <div class="examples">
-        <button class="chip" data-prompt="Build a school management system with students, teachers, attendance, fees and examination results. Use burgundy and gold.">
-          School
-        </button>
-
-        <button class="chip" data-prompt="Build a church management system with members, donations, departments, events and attendance. Use gold and cream.">
-          Church
-        </button>
-
-        <button class="chip" data-prompt="Build a hospital management system with patient records, appointments, doctors, billing and reports. Use blue and white.">
-          Hospital
-        </button>
-
-        <button class="chip" data-prompt="Build a real estate management system with properties, tenants, payments, agents and reports. Use forest green and gold.">
-          Real Estate
-        </button>
-      </div>
-
-      <p class="muted">
-        This first version generates front-end prototypes.
-        Real databases, user accounts and payments will be added
-        in later development stages.
-      </p>
-
-    </div>
-
-    <div class="preview">
-
-      <div class="preview-head">
-        <strong>Application preview</strong>
-
-        <div class="preview-actions">
-          <button class="secondary" id="desktop">Desktop</button>
-          <button class="secondary" id="mobile">Mobile</button>
-          <button class="secondary" id="download">Export HTML</button>
-        </div>
-      </div>
-
-      <div class="canvas" id="canvas">
-        <div class="empty">
-          <div>
-            <strong>Your application will appear here.</strong>
-            Describe your idea and click Generate my application.
-          </div>
-        </div>
-      </div>
-
-    </div>
-
-  </section>
-
-</main>
-
-<footer>
-  BuildAI Studio · Turn your ideas into applications
-</footer>
-
+<header class="topbar"><a class="brand" href="/"><span class="logo">B</span><span>BuildAI Studio</span></a><nav class="nav"><a href="#systems">Management systems</a><a href="#how">How it works</a><a href="#systems" class="nav-cta">Choose a system</a></nav></header>
+<section class="hero">
+<div><span class="eyebrow">✦ AI-POWERED SYSTEM DESIGN</span><h1>Your management system.<br><span style="color:var(--lime)">Built around you.</span></h1><p>Choose a school, church, hospital or real estate system. Place your order, tell us how your organisation works, and our AI builder will create a tailored prototype for you to review.</p><div class="hero-actions"><a class="primary" href="#systems">Explore management systems</a><a class="secondary" href="#how">See how it works</a></div><p class="hero-note">Secure checkout • Custom design preferences • Preview before delivery</p></div>
+<div class="mock"><div class="mock-top"><b>INSTITUTION OVERVIEW</b><span>LIVE PREVIEW CONCEPT</span></div><div class="mock-grid"><div class="mock-card"><small>Registered records</small><b>1,284</b></div><div class="mock-card"><small>Activities this month</small><b>356</b></div><div class="mock-card"><small>Payments recorded</small><b>GH₵24k</b></div><div class="mock-card"><small>Reports generated</small><b>48</b></div></div><div class="mock-chart"><span style="--h:42%"></span><span style="--h:65%"></span><span style="--h:52%"></span><span style="--h:82%"></span><span style="--h:69%"></span><span style="--h:96%"></span><span style="--h:75%"></span><span style="--h:88%"></span></div></div>
+</section>
+<div class="trust">Designed for schools, churches, hospitals and real estate organisations.</div>
+<section class="section" id="systems"><div class="section-head"><h2>Choose your management system</h2><p>Select the system that fits your organisation. You will provide your contact details first, complete secure payment where applicable, and then customise the design.</p></div>
+<div class="products">
+<article class="product"><div class="product-icon">🎓</div><h3>School Management</h3><p>Student records, teachers, attendance, fees, classes, examinations and reports.</p><div class="price">GH₵500,000 <small>Per year</small></div><button class="buy" data-product="school">Order school system</button></article>
+<article class="product"><div class="product-icon">🏢</div><h3>Real Estate Management</h3><p>Properties, tenants, landlords, agents, rent tracking, maintenance and reports.</p><div class="price">GH₵500,000 <small>Per year</small></div><button class="buy" data-product="real_estate">Order real estate system</button></article>
+<article class="product"><div class="product-icon">🏥</div><h3>Hospital Management</h3><p>Patient records, appointments, departments, staff, billing and reports.</p><div class="price">GH₵500,000 <small>Per year</small></div><button class="buy" data-product="hospital">Order hospital system</button></article>
+<article class="product"><div class="product-icon">⛪</div><h3>Church Management</h3><p>Members, departments, attendance, events, donations and ministry reports.</p><div class="price">Free <small>Church plan</small></div><button class="buy free" data-product="church">Start free church system</button></article>
+</div></section>
+<section class="section" id="how"><div class="section-head"><h2>From order to your own system</h2><p>A guided process helps you explain what your organisation needs before the AI creates a first version.</p></div>
+<div class="steps"><div class="step"><div class="step-no">STEP 01</div><h3>Choose and order</h3><p>Select your management system and provide your name, organisation, email and phone number.</p></div><div class="step"><div class="step-no">STEP 02</div><h3>Complete secure checkout</h3><p>Paid plans open Paystack Checkout. Available payment methods are shown by Paystack for your account and country.</p></div><div class="step"><div class="step-no">STEP 03</div><h3>Customise and preview</h3><p>Choose colours, name, modules and design preferences. The AI creates a prototype you can review and export.</p></div></div>
+<div class="safe" style="margin-top:22px"><div>🔒</div><p><b>Payment safety:</b> BuildAI Studio does not ask you to enter card numbers, CVVs or mobile money PINs into this website. Paystack hosts the secure payment step. Payment is checked by the server before the custom builder is opened.</p></div></section>
+<footer>© <span id="year"></span> BuildAI Studio. All rights reserved. <span id="paymentMessage"></span></footer>
+<div class="modal" id="checkoutModal" role="dialog" aria-modal="true" aria-labelledby="checkoutTitle"><div class="dialog"><div class="dialog-head"><div><h2 id="checkoutTitle">Your order details</h2><p class="form-note" id="selectedProduct">Selected system</p></div><button class="close" id="closeModal" aria-label="Close">✕</button></div>
+<form id="checkoutForm"><div class="field"><label for="customerName">Full name</label><input id="customerName" name="customerName" autocomplete="name" required maxlength="120"></div><div class="field"><label for="email">Email address</label><input id="email" name="email" type="email" autocomplete="email" required maxlength="180"></div><div class="field"><label for="phone">Phone number</label><input id="phone" name="phone" type="tel" autocomplete="tel" required maxlength="30"></div><div class="field"><label for="organization">School, church, hospital or company name</label><input id="organization" name="organization" required maxlength="160"></div><p class="form-note" id="checkoutSafety">Your payment details will be entered on Paystack's secure checkout page, not on this website.</p><div class="error" id="checkoutError"></div><button class="primary" id="submitOrder" type="submit" style="width:100%;margin-top:10px">Continue to secure checkout</button></form></div></div>
 <script>
-  const promptBox = document.getElementById("prompt");
-  const generateButton = document.getElementById("generate");
-  const statusBox = document.getElementById("status");
-  const canvas = document.getElementById("canvas");
-
-  let generatedHTML = "";
-
-  document.querySelectorAll(".chip").forEach(button => {
-    button.addEventListener("click", () => {
-      promptBox.value = button.dataset.prompt;
-    });
-  });
-
-  generateButton.addEventListener("click", async () => {
-    const prompt = promptBox.value.trim();
-
-    if (!prompt) {
-      statusBox.textContent =
-        "Please describe the application you want to create.";
-      return;
-    }
-
-    generateButton.disabled = true;
-    generateButton.textContent = "Creating your application...";
-    statusBox.textContent = "AI is building your application...";
-
-    try {
-      const response = await fetch("/api/generate", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({ prompt })
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.error || "Generation failed.");
-      }
-
-      generatedHTML = data.html;
-
-      showPreview();
-
-      statusBox.textContent =
-        "Your application prototype is ready!";
-
-    } catch (error) {
-      statusBox.textContent = error.message;
-
-    } finally {
-      generateButton.disabled = false;
-      generateButton.textContent = "✦ Generate my application";
-    }
-  });
-
-  function showPreview() {
-    canvas.innerHTML = "";
-
-    const frame = document.createElement("iframe");
-
-    frame.title = "Generated application preview";
-    frame.setAttribute("sandbox", "allow-scripts allow-forms");
-    frame.srcdoc = generatedHTML;
-
-    canvas.appendChild(frame);
-  }
-
-  document.getElementById("desktop").addEventListener("click", () => {
-    canvas.style.maxWidth = "100%";
-    canvas.style.margin = "0";
-  });
-
-  document.getElementById("mobile").addEventListener("click", () => {
-    canvas.style.maxWidth = "390px";
-    canvas.style.margin = "0 auto";
-  });
-
-  document.getElementById("download").addEventListener("click", () => {
-    if (!generatedHTML) {
-      statusBox.textContent =
-        "Generate an application before exporting.";
-      return;
-    }
-
-    const file = new Blob([generatedHTML], {
-      type: "text/html"
-    });
-
-    const url = URL.createObjectURL(file);
-    const link = document.createElement("a");
-
-    link.href = url;
-    link.download = "my-application.html";
-    link.click();
-
-    URL.revokeObjectURL(url);
-  });
-</script>
-
-</body>
-</html>
+const modal=document.getElementById("checkoutModal"),errorBox=document.getElementById("checkoutError"),submitButton=document.getElementById("submitOrder"),form=document.getElementById("checkoutForm");let selectedProduct="";
+const productNames={school:"School Management System — GH₵500,000 per year",real_estate:"Real Estate Management System — GH₵500,000 per year",hospital:"Hospital Management System — GH₵500,000 per year",church:"Church Management System — Free"};
+document.getElementById("year").textContent=new Date().getFullYear();
+const paymentState=new URLSearchParams(location.search).get("payment");
+const paymentMessages={missing_reference:"Payment reference was not received. Please contact support.",order_not_found:"We could not match this payment to an order. Please contact support.",verification_unavailable:"Payment verification is unavailable. Please contact support.",not_confirmed:"Payment has not been confirmed. You can try again or contact support.",verification_error:"We could not verify the payment yet. Please contact support."};
+if(paymentState)document.getElementById("paymentMessage").textContent=" "+(paymentMessages[paymentState]||"Payment was not confirmed.");
+document.querySelectorAll("[data-product]").forEach(button=>button.addEventListener("click",()=>{selectedProduct=button.dataset.product;document.getElementById("selectedProduct").textContent=productNames[selectedProduct];document.getElementById("checkoutTitle").textContent=selectedProduct==="church"?"Start your free church system":"Complete your order";submitButton.textContent=selectedProduct==="church"?"Continue to customise":"Continue to secure checkout";document.getElementById("checkoutSafety").textContent=selectedProduct==="church"?"This free plan does not require a payment.":"Your card or mobile money payment will be completed on Paystack's secure checkout page. Do not share your PIN with BuildAI Studio.";errorBox.textContent="";modal.classList.add("open");document.getElementById("customerName").focus();}));
+function closeModal(){modal.classList.remove("open")}document.getElementById("closeModal").addEventListener("click",closeModal);modal.addEventListener("click",event=>{if(event.target===modal)closeModal()});document.addEventListener("keydown",event=>{if(event.key==="Escape")closeModal()});
+form.addEventListener("submit",async event=>{event.preventDefault();if(!selectedProduct)return;errorBox.textContent="";submitButton.disabled=true;submitButton.textContent="Preparing your order...";
+const payload={productId:selectedProduct,customerName:form.customerName.value.trim(),email:form.email.value.trim(),phone:form.phone.value.trim(),organization:form.organization.value.trim()};
+try{const response=await fetch("/api/orders",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});const result=await response.json();if(!response.ok)throw new Error(result.error||"Could not create your order.");if(result.free){location.href=result.nextUrl;return;}if(!result.checkoutUrl)throw new Error("Secure checkout link was not returned.");location.href=result.checkoutUrl;}
+catch(error){errorBox.textContent=error.message;submitButton.disabled=false;submitButton.textContent=selectedProduct==="church"?"Continue to customise":"Continue to secure checkout";}});
+</script></body></html>
