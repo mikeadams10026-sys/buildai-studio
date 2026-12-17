@@ -215,14 +215,14 @@ app.get("/api/orders/:id", async (req, res) => {
   try {
     if (!needDb(res)) return;
     const result = await db.query(
-      "SELECT id,product_type,product_name,customer_name,email,organization,status,amount_pesewas,currency,design_json,created_at " +
+      "SELECT id,product_type,product_name,customer_name,organization,status,amount_pesewas,currency,design_json,created_at " +
       "FROM build_orders WHERE id=$1", [req.params.id]
     );
     if (!result.rowCount) return res.status(404).json({ error: "Order not found." });
     const o = result.rows[0];
     return res.json({
       id:o.id, productId:o.product_type, productName:o.product_name, customerName:o.customer_name,
-      email:o.email, organization:o.organization, status:o.status, amountPesewas:o.amount_pesewas,
+      organization:o.organization, status:o.status, amountPesewas:o.amount_pesewas,
       currency:o.currency, design:o.design_json, createdAt:o.created_at
     });
   } catch (e) {
