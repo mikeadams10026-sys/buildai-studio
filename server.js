@@ -49,7 +49,8 @@ function siteUrl(req) {
 async function setPaid(reference, amount, currency) {
   const result = await db.query(
     "UPDATE build_orders SET status='paid', updated_at=NOW() " +
-    "WHERE paystack_reference=$1 AND amount_pesewas=$2 AND currency=$3 RETURNING id",
+    "WHERE paystack_reference=$1 AND amount_pesewas=$2 AND currency=$3 " +
+    "AND status NOT IN ('paid','design_submitted','generated') RETURNING id",
     [reference, String(amount), currency]
   );
   if (result.rowCount) return true;
