@@ -1,0 +1,13 @@
+
+{
+  "name": "buildai-studio",
+  "version": "1.0.0",
+  "description": "AI-powered website and management system builder",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  }
+}
