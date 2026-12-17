@@ -278,7 +278,7 @@ app.post("/api/orders/:id/build", async (req, res) => {
       method: "POST",
       headers: { Authorization: "Bearer " + process.env.GROQ_API_KEY, "Content-Type": "application/json" },
       body: JSON.stringify({
-        model, temperature:0.25, max_tokens:12000,
+        model, temperature:0.25, max_tokens:7000,
         messages:[
           {role:"system",content:"You are BuildAI Studio, a senior product designer and app prototype generator. Return one complete, attractive, responsive HTML application and nothing else."},
           {role:"user",content:prompt}
