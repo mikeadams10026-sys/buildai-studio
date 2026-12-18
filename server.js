@@ -50,13 +50,13 @@ async function setPaid(reference, amount, currency) {
   const result = await db.query(
     "UPDATE build_orders SET status='paid', updated_at=NOW() " +
     "WHERE paystack_reference=$1 AND amount_pesewas=$2 AND currency=$3 " +
-    "AND status NOT IN ('paid','design_submitted','generated') RETURNING id",
+    "AND status NOT IN ('paid','design_submitted','generated','deployed') RETURNING id",
     [reference, String(amount), currency]
   );
   if (result.rowCount) return true;
   const existing = await db.query(
     "SELECT id FROM build_orders WHERE paystack_reference=$1 AND amount_pesewas=$2 AND currency=$3 " +
-    "AND status IN ('paid','design_submitted','generated')",
+    "AND status IN ('paid','design_submitted','generated','deployed')",
     [reference, String(amount), currency]
   );
   return existing.rowCount > 0;
@@ -216,7 +216,7 @@ app.get("/api/orders/:id", async (req, res) => {
   try {
     if (!needDb(res)) return;
     const result = await db.query(
-      "SELECT id,product_type,product_name,customer_name,organization,status,amount_pesewas,currency,design_json,created_at " +
+      "SELECT id,product_type,product_name,customer_name,organization,status,amount_pesewas,currency,design_json,generated_html IS NOT NULL AS has_generated_html,created_at " +
       "FROM build_orders WHERE id=$1", [req.params.id]
     );
     if (!result.rowCount) return res.status(404).json({ error: "Order not found." });
@@ -224,7 +224,7 @@ app.get("/api/orders/:id", async (req, res) => {
     return res.json({
       id:o.id, productId:o.product_type, productName:o.product_name, customerName:o.customer_name,
       organization:o.organization, status:o.status, amountPesewas:o.amount_pesewas,
-      currency:o.currency, design:o.design_json, createdAt:o.created_at
+      currency:o.currency, design:o.design_json, hasGeneratedHTML:Boolean(o.has_generated_html), deployedUrl:o.status==='deployed' ? siteUrl(req)+'/app/'+o.id : null, createdAt:o.created_at
     });
   } catch (e) {
     console.error("Read order:", e);
@@ -238,7 +238,8 @@ app.post("/api/orders/:id/build", async (req, res) => {
     const result = await db.query("SELECT * FROM build_orders WHERE id=$1", [req.params.id]);
     if (!result.rowCount) return res.status(404).json({ error: "Order not found." });
     const order = result.rows[0];
-    if (!["paid","design_submitted","generated"].includes(order.status)) {
+    const wasDeployed = order.status === "deployed";
+    if (!["paid","design_submitted","generated","deployed"].includes(order.status)) {
       return res.status(402).json({ error: "Payment must be confirmed before the AI builder can start." });
     }
     if (!process.env.GROQ_API_KEY) return res.status(503).json({ error: "Add GROQ_API_KEY in Render to enable AI generation." });
@@ -252,8 +253,8 @@ app.post("/api/orders/:id/build", async (req, res) => {
     const features = Array.isArray(d.features) ? d.features.map(x => String(x).slice(0,80)).slice(0,30) : [];
     const design = { systemName, primaryColor, accentColor, style, features, notes };
     await db.query(
-      "UPDATE build_orders SET design_json=$1::jsonb,status='design_submitted',updated_at=NOW() WHERE id=$2",
-      [JSON.stringify(design), order.id]
+      "UPDATE build_orders SET design_json=$1::jsonb,status=$2,updated_at=NOW() WHERE id=$3",
+      [JSON.stringify(design), wasDeployed ? "deployed" : "design_submitted", order.id]
     );
 
     const prompt = [
@@ -296,13 +297,62 @@ app.post("/api/orders/:id/build", async (req, res) => {
     if (!/<html[\s>]/i.test(html) || html.length < 500) return res.status(502).json({ error:"AI returned an incomplete application. Try again." });
 
     await db.query(
-      "UPDATE build_orders SET generated_html=$1,status='generated',updated_at=NOW() WHERE id=$2",
-      [html, order.id]
+      "UPDATE build_orders SET generated_html=$1,status=$2,updated_at=NOW() WHERE id=$3",
+      [html, wasDeployed ? "deployed" : "generated", order.id]
     );
     return res.json({ ok:true, systemName, html });
   } catch (e) {
     console.error("Build system:",e);
     return res.status(500).json({ error:"Could not generate the management system. Please try again." });
+  }
+});
+
+
+// One-click deployment for a generated prototype.
+app.post("/api/orders/:id/deploy", async (req, res) => {
+  try {
+    if (!needDb(res)) return;
+    const result = await db.query("SELECT id,status,generated_html FROM build_orders WHERE id=$1", [req.params.id]);
+    if (!result.rowCount) return res.status(404).json({ error: "Order not found." });
+    const order = result.rows[0];
+    if (!["generated","deployed"].includes(order.status) || !order.generated_html) {
+      return res.status(409).json({ error: "Create your management system first, then deploy it." });
+    }
+    await db.query("UPDATE build_orders SET status='deployed',updated_at=NOW() WHERE id=$1", [order.id]);
+    return res.json({ ok:true, status:"deployed", url:siteUrl(req)+"/app/"+order.id });
+  } catch (e) {
+    console.error("Deploy prototype:",e);
+    return res.status(500).json({ error:"Could not deploy this prototype. Please try again." });
+  }
+});
+
+app.get("/app/:id", async (req, res) => {
+  try {
+    if (!needDb(res)) return;
+    const result = await db.query("SELECT id FROM build_orders WHERE id=$1 AND status='deployed' AND generated_html IS NOT NULL", [req.params.id]);
+    if (!result.rowCount) return res.status(404).send("This management system has not been deployed.");
+    const contentUrl = "/api/deployed/" + encodeURIComponent(result.rows[0].id) + "/content";
+    res.setHeader("Content-Security-Policy", "default-src 'self'; style-src 'unsafe-inline'; frame-src 'self'; object-src 'none'; base-uri 'none'");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    return res.send('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Deployed Management System</title><style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#fff}iframe{display:block;width:100%;height:100%;border:0}</style></head><body><iframe title="Deployed management system" sandbox="allow-scripts allow-forms" referrerpolicy="no-referrer" src="' + contentUrl + '"></iframe></body></html>');
+  } catch (e) {
+    console.error("Open deployment:",e);
+    return res.status(500).send("Could not open this deployment.");
+  }
+});
+
+app.get("/api/deployed/:id/content", async (req, res) => {
+  try {
+    if (!needDb(res)) return;
+    const result = await db.query("SELECT generated_html FROM build_orders WHERE id=$1 AND status='deployed' AND generated_html IS NOT NULL", [req.params.id]);
+    if (!result.rowCount) return res.status(404).send("Deployment not found.");
+    res.setHeader("Content-Type", "text/html; charset=utf-8");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Content-Security-Policy", "default-src https: data: blob: 'unsafe-inline' 'unsafe-eval'; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'");
+    return res.send(result.rows[0].generated_html);
+  } catch (e) {
+    console.error("Read deployed content:",e);
+    return res.status(500).send("Could not load this deployment.");
   }
 });
 
