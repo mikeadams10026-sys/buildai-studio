@@ -193,10 +193,10 @@ app.get("/app/:id",async(req,res)=>{
   try{
     const o=await getProject(req.params.id);
     if(!o||o.status!=="deployed"||!o.generated_html)return res.status(404).send("This management system has not been deployed.");
-    const contentUrl="/api/deployed/"+encodeURIComponent(o.id)+"/content";
-    res.setHeader("Content-Security-Policy","default-src 'self'; style-src 'unsafe-inline'; frame-src 'self'; object-src 'none'; base-uri 'none'");
+    res.setHeader("Content-Type","text/html; charset=utf-8");
     res.setHeader("X-Content-Type-Options","nosniff");
-    return res.send('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Deployed Management System</title><style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#fff}iframe{display:block;width:100%;height:100%;border:0}</style></head><body><iframe title="Deployed management system" sandbox="allow-scripts allow-forms" referrerpolicy="no-referrer" src="'+contentUrl+'"></iframe></body></html>');
+    res.setHeader("Content-Security-Policy","default-src https: data: blob: 'unsafe-inline' 'unsafe-eval'; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'");
+    return res.send(o.generated_html);
   }catch(e){console.error("Open deployment:",e);return res.status(500).send("Could not open this deployment.");}
 });
 app.get("/api/deployed/:id/content",async(req,res)=>{
