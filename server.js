@@ -205,7 +205,7 @@ app.get("/api/deployed/:id/content",async(req,res)=>{
     if(!o||o.status!=="deployed"||!o.generated_html)return res.status(404).send("Deployment not found.");
     res.setHeader("Content-Type","text/html; charset=utf-8");
     res.setHeader("X-Content-Type-Options","nosniff");
-    res.setHeader("Content-Security-Policy","default-src https: data: blob: 'unsafe-inline' 'unsafe-eval'; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'");
+    res.setHeader("Content-Security-Policy","default-src https: data: blob: 'unsafe-inline' 'unsafe-eval'; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'");
     return res.send(o.generated_html);
   }catch(e){console.error("Read deployed content:",e);return res.status(500).send("Could not load this deployment.");}
 });
