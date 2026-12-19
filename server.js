@@ -9,7 +9,8 @@ const catalog={
   school:{name:"School Management System"},
   real_estate:{name:"Real Estate Management System"},
   hospital:{name:"Hospital Management System"},
-  church:{name:"Church Management System"}
+  church:{name:"Church Management System"},
+  workplace:{name:"Workplace Management System"}
 };
 const db=process.env.DATABASE_URL?new Pool({
   connectionString:process.env.DATABASE_URL,
@@ -94,6 +95,20 @@ function capabilitiesFor(type,features){
       "Volunteer management":"Volunteer profiles and ministry assignments.",
       "Announcements":"Church notices and programme announcements.",
       "Church reports":"Membership, attendance and activity summaries."
+    },
+    workplace:{
+      "Employee records":"Employee profiles, job titles, contact details, employment status and emergency contacts.",
+      "Departments and teams":"Office departments, team membership, managers and reporting lines.",
+      "Staff attendance":"Daily clock-in and clock-out records, lateness and attendance summaries.",
+      "Leave management":"Leave requests, approval workflows, balances and leave calendars.",
+      "Task and project tracking":"Assign tasks, set priorities and due dates, track progress and team workloads.",
+      "Meeting and room bookings":"Meeting schedules, room reservations, agendas and attendance.",
+      "Office assets and inventory":"Track laptops, office equipment, supplies, assignments and returns.",
+      "Document management":"Organise workplace policies, forms, notices and shared documents.",
+      "Expense requests and approvals":"Submit office expense requests, route approvals and record decisions.",
+      "Workplace announcements":"Publish internal notices, updates and staff communications.",
+      "Performance reviews":"Record objectives, feedback, review dates and development actions.",
+      "Workplace reports":"Attendance, leave, task completion, asset and expense summaries."
     }
   };
   return common.concat((features||[]).map(name=>({title:name,description:(details[type]&&details[type][name])||("A dedicated area for managing "+name.toLowerCase()+".")})));
@@ -147,6 +162,7 @@ app.post("/api/orders/:id/build",async(req,res)=>{
     const prompt=[
       "Create a complete, polished and responsive management-system web application prototype.",
       "Institution type: "+o.product_type.replace("_"," "),
+      "Organisation name: "+o.organization,
       "System name: "+systemName,
       "Organisation: "+o.organization,
       "Visual style: "+style,
@@ -155,7 +171,9 @@ app.post("/api/orders/:id/build",async(req,res)=>{
       "Required modules: "+features.join(", "),
       "Special requirements: "+notes,
       "Build a professional dashboard with navigation, KPI cards, charts or visual summaries, searchable and filterable data tables, add/edit forms, and a useful screen for every selected module.",
-      "Make the front-end controls work: navigation, tabs, search, filters, forms and sample data interactions. Use realistic sample/demo records. Make the design polished and appropriate for this institution.",
+      "For a workplace system, include employee and department directories, staff attendance, leave requests and approvals, task boards, meeting-room schedules, assets, expenses and workplace announcements. Include role-aware navigation for administrator, manager, HR, finance, team leader and employee demo roles.",
+      "For a school system, include student, teacher, class, attendance, fees, examination, parent and student portal screens. For real estate, include property, landlord, tenant, leases, rent, maintenance and sales screens. For hospital, use fictional demo records only. For church, include members, ministries, attendance, events and contributions.",
+      "Make front-end controls work: navigation, tabs, search, filters, add/edit forms and sample data interactions. Use realistic fictional demo records. Make the design polished and appropriate for this organisation.",
       "Use one self-contained HTML document with CSS and JavaScript. Do not rely on external assets, external APIs, login services, or a real database.",
       "Do not claim that real authentication, payments, SMS, email, or external integrations are connected. For hospital systems, use demo data only and state that it is not for real patient records.",
       "Return only a complete HTML document without Markdown code fences."
