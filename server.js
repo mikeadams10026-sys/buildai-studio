@@ -10,7 +10,8 @@ const catalog={
   real_estate:{name:"Real Estate Management System"},
   hospital:{name:"Hospital Management System"},
   church:{name:"Church Management System"},
-  workplace:{name:"Workplace Management System"}
+  workplace:{name:"Workplace Management System"},
+  farm:{name:"Farm Management System"}
 };
 const db=process.env.DATABASE_URL?new Pool({
   connectionString:process.env.DATABASE_URL,
@@ -19,19 +20,24 @@ const db=process.env.DATABASE_URL?new Pool({
 }):null;
 let dbReady=false;
 const memoryOrders=new Map();
+const memoryRecords=new Map();
 if(db)db.on("error",e=>console.error("PostgreSQL pool error:",e.message));
 
 async function initDb(){
   if(!db){console.log("No DATABASE_URL. Using temporary in-memory project storage.");return;}
   try{
-    await db.query("CREATE TABLE IF NOT EXISTS build_orders (id UUID PRIMARY KEY,product_type TEXT NOT NULL,product_name TEXT NOT NULL,customer_name TEXT NOT NULL,email TEXT NOT NULL,phone TEXT NOT NULL,organization TEXT NOT NULL,amount_pesewas BIGINT NOT NULL DEFAULT 0,currency TEXT NOT NULL DEFAULT 'GHS',status TEXT NOT NULL,payment_provider TEXT,paystack_reference TEXT UNIQUE,design_json JSONB,generated_html TEXT,created_at TIMESTAMPTZ DEFAULT NOW(),updated_at TIMESTAMPTZ DEFAULT NOW())");
+    await db.query("CREATE TABLE IF NOT EXISTS build_orders (id UUID PRIMARY KEY,product_type TEXT NOT NULL,product_name TEXT NOT NULL,customer_name TEXT NOT NULL,email TEXT NOT NULL,phone TEXT NOT NULL,organization TEXT NOT NULL,amount_pesewas BIGINT NOT NULL DEFAULT 0,currency TEXT NOT NULL DEFAULT 'GHS',status TEXT NOT NULL,payment_provider TEXT,paystack_reference TEXT UNIQUE,design_json JSONB,generated_html TEXT,password_salt TEXT,password_hash TEXT,created_at TIMESTAMPTZ DEFAULT NOW(),updated_at TIMESTAMPTZ DEFAULT NOW())");
+    await db.query("ALTER TABLE build_orders ADD COLUMN IF NOT EXISTS password_salt TEXT");
+    await db.query("ALTER TABLE build_orders ADD COLUMN IF NOT EXISTS password_hash TEXT");
+    await db.query("CREATE TABLE IF NOT EXISTS workspace_records (id UUID PRIMARY KEY,workspace_id UUID NOT NULL REFERENCES build_orders(id) ON DELETE CASCADE,collection TEXT NOT NULL,data_json JSONB NOT NULL,created_at TIMESTAMPTZ DEFAULT NOW(),updated_at TIMESTAMPTZ DEFAULT NOW())");
+    await db.query("CREATE INDEX IF NOT EXISTS workspace_records_lookup ON workspace_records(workspace_id,collection,created_at DESC)");
     dbReady=true;console.log("BuildAI Studio PostgreSQL storage ready.");
   }catch(e){dbReady=false;console.error("Database unavailable; using temporary in-memory storage:",e.message);}
 }
 function siteUrl(req){return BASE_URL||((req.headers["x-forwarded-proto"]||req.protocol)+"://"+req.get("host"));}
-function normalize(row){if(!row)return null;return{id:row.id,product_type:row.product_type,product_name:row.product_name,customer_name:row.customer_name,email:row.email||"",phone:row.phone||"",organization:row.organization,status:row.status,design_json:row.design_json||null,generated_html:row.generated_html||null,created_at:row.created_at||new Date().toISOString()};}
+function normalize(row){if(!row)return null;return{id:row.id,product_type:row.product_type,product_name:row.product_name,customer_name:row.customer_name,email:row.email||"",phone:row.phone||"",organization:row.organization,status:row.status,design_json:row.design_json||null,generated_html:row.generated_html||null,password_salt:row.password_salt||null,password_hash:row.password_hash||null,created_at:row.created_at||new Date().toISOString()};}
 async function createProject(data){
-  const item={id:crypto.randomUUID(),product_type:data.productId,product_name:catalog[data.productId].name,customer_name:data.customerName,email:data.email||"",phone:data.phone||"",organization:data.organization,status:"draft",design_json:null,generated_html:null,created_at:new Date().toISOString()};
+  const item={id:crypto.randomUUID(),product_type:data.productId,product_name:catalog[data.productId].name,customer_name:data.customerName,email:data.email||"",phone:data.phone||"",organization:data.organization,status:"draft",design_json:null,generated_html:null,password_salt:null,password_hash:null,created_at:new Date().toISOString()};
   if(dbReady){try{await db.query("INSERT INTO build_orders(id,product_type,product_name,customer_name,email,phone,organization,amount_pesewas,currency,status,payment_provider) VALUES($1,$2,$3,$4,$5,$6,$7,0,'GHS','draft','none')",[item.id,item.product_type,item.product_name,item.customer_name,item.email,item.phone,item.organization]);return item;}catch(e){dbReady=false;console.error("Database write failed; using memory:",e.message);}}
   memoryOrders.set(item.id,item);return item;
 }
@@ -40,7 +46,7 @@ async function getProject(id){
   return memoryOrders.get(id)||null;
 }
 async function saveProject(item){
-  if(dbReady){try{await db.query("UPDATE build_orders SET design_json=$1::jsonb,generated_html=$2,status=$3,updated_at=NOW() WHERE id=$4",[item.design_json?JSON.stringify(item.design_json):null,item.generated_html,item.status,item.id]);return;}catch(e){dbReady=false;console.error("Database update failed; using memory:",e.message);}}
+  if(dbReady){try{await db.query("UPDATE build_orders SET design_json=$1::jsonb,generated_html=$2,status=$3,password_salt=$4,password_hash=$5,updated_at=NOW() WHERE id=$6",[item.design_json?JSON.stringify(item.design_json):null,item.generated_html,item.status,item.password_salt||null,item.password_hash||null,item.id]);return;}catch(e){dbReady=false;console.error("Database update failed; using memory:",e.message);}}
   memoryOrders.set(item.id,item);
 }
 function capabilitiesFor(type,features){
@@ -109,10 +115,60 @@ function capabilitiesFor(type,features){
       "Workplace announcements":"Publish internal notices, updates and staff communications.",
       "Performance reviews":"Record objectives, feedback, review dates and development actions.",
       "Workplace reports":"Attendance, leave, task completion, asset and expense summaries."
+    },
+    farm:{
+      "Farm profiles":"Farm names, locations, land sizes, ownership and farm IDs.",
+      "Farm plots and land records":"Track fields, plot sizes, soil notes, irrigation and boundaries.",
+      "Crop planning and planting":"Record crop varieties, planting dates, expected yields and growing stages.",
+      "Seeds and input inventory":"Track seed, fertiliser, chemicals, feed and other farm inputs.",
+      "Farm workers and tasks":"Worker profiles, assigned farm tasks, work days and wages.",
+      "Harvest records and weighing":"Record crop, plot, harvest date, quantity, weight unit, grade and yield.",
+      "Produce stock and storage":"Track harvested produce, store locations, batches, losses and available stock.",
+      "Sales and buyers":"Record buyers, quantities sold, unit prices, totals and balances due.",
+      "Farm expenses and budgets":"Track labour, transport, inputs, equipment and other operating costs.",
+      "Equipment and machinery":"Register tractors, tools, service schedules and equipment use.",
+      "Weather and irrigation logs":"Record rainfall, irrigation, weather observations and crop notes.",
+      "Farm productivity reports":"Compare planted area, harvest yield, stock, sales, expenses and profit estimates."
     }
   };
   return common.concat((features||[]).map(name=>({title:name,description:(details[type]&&details[type][name])||("A dedicated area for managing "+name.toLowerCase()+".")})));
 }
+
+function passwordHash(password,salt){
+  return crypto.scryptSync(password,salt,64).toString("hex");
+}
+function sessionSecret(){
+  return process.env.SESSION_SECRET||process.env.GROQ_API_KEY||"";
+}
+function sessionSignature(workspaceId,expires){
+  return crypto.createHmac("sha256",sessionSecret()).update(workspaceId+"."+expires).digest("hex");
+}
+function hasWorkspaceSession(req,workspaceId){
+  const cookie=String(req.headers.cookie||"").split(";").map(x=>x.trim()).find(x=>x.startsWith("buildai_session="));
+  if(!cookie||!sessionSecret())return false;
+  const value=decodeURIComponent(cookie.slice("buildai_session=".length));
+  const parts=value.split(".");
+  if(parts.length!==3||parts[0]!==workspaceId)return false;
+  const expires=Number(parts[1]);
+  if(!Number.isFinite(expires)||expires<Date.now())return false;
+  const expected=Buffer.from(sessionSignature(parts[0],parts[1]),"hex");
+  const supplied=Buffer.from(parts[2],"hex");
+  return expected.length===supplied.length&&crypto.timingSafeEqual(expected,supplied);
+}
+function setWorkspaceCookie(res,workspaceId){
+  const expires=String(Date.now()+7*24*60*60*1000);
+  const value=workspaceId+"."+expires+"."+sessionSignature(workspaceId,expires);
+  res.setHeader("Set-Cookie","buildai_session="+encodeURIComponent(value)+"; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=604800");
+}
+function validCollection(value){
+  return typeof value==="string"&&/^[a-z0-9_-]{1,60}$/.test(value);
+}
+function workspaceLoginPage(workspace){
+  const rawName=String(workspace.design_json&&workspace.design_json.systemName||workspace.organization||workspace.product_name);
+  const name=rawName.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sign in · '+name+'</title><style>*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px;background:#111827;font-family:Arial,sans-serif;color:#f8fafc}.card{width:min(100%,420px);background:#1f2937;border:1px solid #475569;border-radius:18px;padding:28px;box-shadow:0 20px 60px #0006}h1{font-size:24px;margin:0 0 10px}p{color:#cbd5e1;line-height:1.6;font-size:14px}label{display:block;margin:18px 0 7px;font-size:13px}input{width:100%;padding:13px;border-radius:9px;border:1px solid #64748b;background:#0f172a;color:white;font-size:16px}button{width:100%;margin-top:16px;padding:13px;border:0;border-radius:9px;background:#b6f36b;color:#17220d;font-weight:800;font-size:15px;cursor:pointer}#err{color:#fca5a5;min-height:20px;font-size:13px}</style></head><body><form class="card" id="login"><h1>'+name+'</h1><p>This workplace has a private management system. Enter the access password provided by the system owner.</p><label for="pw">Workspace password</label><input id="pw" type="password" autocomplete="current-password" required><div id="err"></div><button type="submit">Open management system</button></form><script>document.getElementById("login").addEventListener("submit",async e=>{e.preventDefault();const err=document.getElementById("err"),button=e.currentTarget.querySelector("button");button.disabled=true;button.textContent="Checking...";err.textContent="";try{const r=await fetch("/api/workspaces/'+workspace.id+'/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password:document.getElementById("pw").value})});const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not sign in.");location.reload();}catch(x){err.textContent=x.message;}finally{button.disabled=false;button.textContent="Open management system";}});</script></body></html>';
+}
+
 
 app.use(express.json({limit:"2mb"}));
 app.use(express.static(path.join(__dirname,"public")));
@@ -172,8 +228,10 @@ app.post("/api/orders/:id/build",async(req,res)=>{
       "Special requirements: "+notes,
       "Build a professional dashboard with navigation, KPI cards, charts or visual summaries, searchable and filterable data tables, add/edit forms, and a useful screen for every selected module.",
       "For a workplace system, include employee and department directories, staff attendance, leave requests and approvals, task boards, meeting-room schedules, assets, expenses and workplace announcements. Include role-aware navigation for administrator, manager, HR, finance, team leader and employee demo roles.",
+      "For a farm system, include farm and plot records, crop planning, planting schedules, input inventory, workers and tasks, harvest weighing with units, produce stock and storage, buyers, sales, outstanding buyer balances, expenses, machinery, weather and yield reports.",
       "For a school system, include student, teacher, class, attendance, fees, examination, parent and student portal screens. For real estate, include property, landlord, tenant, leases, rent, maintenance and sales screens. For hospital, use fictional demo records only. For church, include members, ministries, attendance, events and contributions.",
       "Make front-end controls work: navigation, tabs, search, filters, add/edit forms and sample data interactions. Use realistic fictional demo records. Make the design polished and appropriate for this organisation.",
+      "Shared data persistence is required. This workspace ID is "+o.id+". Use the same-origin JSON API /api/workspaces/"+o.id+"/records?collection=<collection_name>. GET returns {records:[{id,data,createdAt,updatedAt}]}. POST JSON {collection:<lowercase_name>,data:{...}} creates a record. PUT /api/workspaces/"+o.id+"/records/:recordId with JSON {data:{...}} edits it. DELETE /api/workspaces/"+o.id+"/records/:recordId removes it. Use fetch with credentials:'same-origin'. Load records from the API when each screen opens and refresh after create/edit/delete; do not rely only on localStorage. All staff using the same published workspace should see shared saved records after signing in.";
       "Use one self-contained HTML document with CSS and JavaScript. Do not rely on external assets, external APIs, login services, or a real database.",
       "Do not claim that real authentication, payments, SMS, email, or external integrations are connected. For hospital systems, use demo data only and state that it is not for real patient records.",
       "Return only a complete HTML document without Markdown code fences."
@@ -202,8 +260,12 @@ app.post("/api/orders/:id/deploy",async(req,res)=>{
   try{
     const o=await getProject(req.params.id);
     if(!o||!o.generated_html)return res.status(409).json({error:"Develop your management system first, then deploy it."});
-    o.status="deployed";await saveProject(o);
-    return res.json({ok:true,status:"deployed",url:siteUrl(req)+"/app/"+o.id});
+    if(!dbReady)return res.status(503).json({error:"Secure publishing needs a working PostgreSQL connection so your workplace data and password are saved safely. Fix DATABASE_URL in Render, then try Deploy again."});
+    const password=String(req.body&&req.body.password||"");
+    if(password.length<8||password.length>128)return res.status(400).json({error:"Choose a workspace password with at least 8 characters."});
+    const salt=crypto.randomBytes(16).toString("hex");
+    o.password_salt=salt;o.password_hash=passwordHash(password,salt);o.status="deployed";await saveProject(o);
+    return res.json({ok:true,status:"deployed",url:siteUrl(req)+"/app/"+o.id,access:"password"});
   }catch(e){console.error("Deploy:",e);return res.status(500).json({error:"Could not publish this prototype. Please try again."});}
 });
 
@@ -211,22 +273,68 @@ app.get("/app/:id",async(req,res)=>{
   try{
     const o=await getProject(req.params.id);
     if(!o||o.status!=="deployed"||!o.generated_html)return res.status(404).send("This management system has not been deployed.");
+    if(!o.password_hash)return res.status(403).send("This deployment must be republished with a workspace password.");
+    if(!hasWorkspaceSession(req,o.id)){res.setHeader("Content-Type","text/html; charset=utf-8");return res.send(workspaceLoginPage(o));}
     res.setHeader("Content-Type","text/html; charset=utf-8");
     res.setHeader("X-Content-Type-Options","nosniff");
-    res.setHeader("Content-Security-Policy","default-src https: data: blob: 'unsafe-inline' 'unsafe-eval'; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'");
+    res.setHeader("Content-Security-Policy","default-src https: data: blob: 'unsafe-inline' 'unsafe-eval'; connect-src 'self' https:; form-action 'self'; base-uri 'self'; frame-ancestors 'none'");
     return res.send(o.generated_html);
   }catch(e){console.error("Open deployment:",e);return res.status(500).send("Could not open this deployment.");}
 });
-app.get("/api/deployed/:id/content",async(req,res)=>{
+app.post("/api/workspaces/:id/login",async(req,res)=>{
   try{
-    const o=await getProject(req.params.id);
-    if(!o||o.status!=="deployed"||!o.generated_html)return res.status(404).send("Deployment not found.");
-    res.setHeader("Content-Type","text/html; charset=utf-8");
-    res.setHeader("X-Content-Type-Options","nosniff");
-    res.setHeader("Content-Security-Policy","default-src https: data: blob: 'unsafe-inline' 'unsafe-eval'; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'");
-    return res.send(o.generated_html);
-  }catch(e){console.error("Read deployed content:",e);return res.status(500).send("Could not load this deployment.");}
+    const workspace=await getProject(req.params.id);
+    if(!workspace||workspace.status!=="deployed"||!workspace.password_hash||!workspace.password_salt)return res.status(404).json({error:"Workspace not found or not published."});
+    const password=String(req.body&&req.body.password||"");
+    const expected=Buffer.from(workspace.password_hash,"hex"),actual=Buffer.from(passwordHash(password,workspace.password_salt),"hex");
+    if(expected.length!==actual.length||!crypto.timingSafeEqual(expected,actual))return res.status(401).json({error:"That password is not correct."});
+    setWorkspaceCookie(res,workspace.id);
+    return res.json({ok:true});
+  }catch(e){console.error("Workspace login:",e);return res.status(500).json({error:"Could not sign in. Please try again."});}
 });
+function requireWorkspace(req,res,next){
+  if(!hasWorkspaceSession(req,req.params.id))return res.status(401).json({error:"Sign in to this workspace first."});
+  next();
+}
+app.get("/api/workspaces/:id/records",requireWorkspace,async(req,res)=>{
+  try{
+    const collection=String(req.query.collection||"");
+    if(!validCollection(collection))return res.status(400).json({error:"A valid collection name is required."});
+    if(dbReady){
+      const result=await db.query("SELECT id,data_json,created_at,updated_at FROM workspace_records WHERE workspace_id=$1 AND collection=$2 ORDER BY created_at DESC LIMIT 1000",[req.params.id,collection]);
+      return res.json({records:result.rows.map(row=>({id:row.id,data:row.data_json,createdAt:row.created_at,updatedAt:row.updated_at}))});
+    }
+    const rows=Array.from(memoryRecords.values()).filter(row=>row.workspace_id===req.params.id&&row.collection===collection);
+    return res.json({records:rows.map(row=>({id:row.id,data:row.data,createdAt:row.created_at,updatedAt:row.updated_at}))});
+  }catch(e){console.error("List workspace records:",e);return res.status(500).json({error:"Could not load records."});}
+});
+app.post("/api/workspaces/:id/records",requireWorkspace,async(req,res)=>{
+  try{
+    const collection=String(req.body&&req.body.collection||"");
+    const data=req.body&&req.body.data;
+    if(!validCollection(collection)||!data||typeof data!=="object"||Array.isArray(data))return res.status(400).json({error:"Provide a valid collection and record object."});
+    if(Buffer.byteLength(JSON.stringify(data),"utf8")>50000)return res.status(413).json({error:"A record must be smaller than 50 KB."});
+    const id=crypto.randomUUID();
+    if(dbReady){const q=await db.query("INSERT INTO workspace_records(id,workspace_id,collection,data_json) VALUES($1,$2,$3,$4::jsonb) RETURNING id,data_json,created_at,updated_at",[id,req.params.id,collection,JSON.stringify(data)]);const row=q.rows[0];return res.status(201).json({id:row.id,data:row.data_json,createdAt:row.created_at,updatedAt:row.updated_at});}
+    const row={id,workspace_id:req.params.id,collection,data,created_at:new Date().toISOString(),updated_at:new Date().toISOString()};memoryRecords.set(id,row);return res.status(201).json({id,data,createdAt:row.created_at,updatedAt:row.updated_at});
+  }catch(e){console.error("Create workspace record:",e);return res.status(500).json({error:"Could not save this record."});}
+});
+app.put("/api/workspaces/:id/records/:recordId",requireWorkspace,async(req,res)=>{
+  try{
+    const data=req.body&&req.body.data;
+    if(!data||typeof data!=="object"||Array.isArray(data))return res.status(400).json({error:"Provide a record object."});
+    if(Buffer.byteLength(JSON.stringify(data),"utf8")>50000)return res.status(413).json({error:"A record must be smaller than 50 KB."});
+    if(dbReady){const q=await db.query("UPDATE workspace_records SET data_json=$1::jsonb,updated_at=NOW() WHERE id=$2 AND workspace_id=$3 RETURNING id,data_json,created_at,updated_at",[JSON.stringify(data),req.params.recordId,req.params.id]);if(!q.rowCount)return res.status(404).json({error:"Record not found."});const row=q.rows[0];return res.json({id:row.id,data:row.data_json,createdAt:row.created_at,updatedAt:row.updated_at});}
+    const row=memoryRecords.get(req.params.recordId);if(!row||row.workspace_id!==req.params.id)return res.status(404).json({error:"Record not found."});row.data=data;row.updated_at=new Date().toISOString();return res.json({id:row.id,data,createdAt:row.created_at,updatedAt:row.updated_at});
+  }catch(e){console.error("Update workspace record:",e);return res.status(500).json({error:"Could not update this record."});}
+});
+app.delete("/api/workspaces/:id/records/:recordId",requireWorkspace,async(req,res)=>{
+  try{
+    if(dbReady){const q=await db.query("DELETE FROM workspace_records WHERE id=$1 AND workspace_id=$2",[req.params.recordId,req.params.id]);if(!q.rowCount)return res.status(404).json({error:"Record not found."});return res.json({ok:true});}
+    const row=memoryRecords.get(req.params.recordId);if(!row||row.workspace_id!==req.params.id)return res.status(404).json({error:"Record not found."});memoryRecords.delete(req.params.recordId);return res.json({ok:true});
+  }catch(e){console.error("Delete workspace record:",e);return res.status(500).json({error:"Could not delete this record."});}
+});
+app.get("/api/deployed/:id/content",(req,res)=>res.status(410).send("This content route is no longer used. Open the published workspace link instead."));
 app.get("/api/orders/:id/export",async(req,res)=>{
   try{
     const o=await getProject(req.params.id);
