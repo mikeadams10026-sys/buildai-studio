@@ -191,6 +191,14 @@ app.post("/api/orders",async(req,res)=>{
   }catch(e){console.error("Start project:",e);return res.status(500).json({error:"Could not start the project. Please try again."});}
 });
 
+app.get("/api/orders/:id/preview",async(req,res)=>{
+  try{
+    const o=await getProject(req.params.id);
+    if(!o||!o.generated_html)return res.status(404).json({error:"No generated preview exists yet."});
+    return res.json({ok:true,systemName:o.design_json&&o.design_json.systemName||o.organization,html:o.generated_html,capabilities:capabilitiesFor(o.product_type,o.design_json&&o.design_json.features||[])});
+  }catch(e){console.error("Load project preview:",e);return res.status(500).json({error:"Could not load the saved preview."});}
+});
+
 app.get("/api/orders/:id",async(req,res)=>{
   try{
     const o=await getProject(req.params.id);
@@ -232,8 +240,8 @@ app.post("/api/orders/:id/build",async(req,res)=>{
       "For a school system, include student, teacher, class, attendance, fees, examination, parent and student portal screens. For real estate, include property, landlord, tenant, leases, rent, maintenance and sales screens. For hospital, use fictional demo records only. For church, include members, ministries, attendance, events and contributions.",
       "Make front-end controls work: navigation, tabs, search, filters, add/edit forms and sample data interactions. Use realistic fictional demo records. Make the design polished and appropriate for this organisation.",
       "Shared data persistence is required. This workspace ID is "+o.id+". Use the same-origin JSON API /api/workspaces/"+o.id+"/records?collection=<collection_name>. GET returns {records:[{id,data,createdAt,updatedAt}]}. POST JSON {collection:<lowercase_name>,data:{...}} creates a record. PUT /api/workspaces/"+o.id+"/records/:recordId with JSON {data:{...}} edits it. DELETE /api/workspaces/"+o.id+"/records/:recordId removes it. Use fetch with credentials:'same-origin'. Load records from the API when each screen opens and refresh after create/edit/delete; do not rely only on localStorage. All staff using the same published workspace should see shared saved records after signing in.",
-      "Use one self-contained HTML document with CSS and JavaScript. Do not rely on external assets, external APIs, login services, or a real database.",
-      "Do not claim that real authentication, payments, SMS, email, or external integrations are connected. For hospital systems, use demo data only and state that it is not for real patient records.",
+      "Use one self-contained HTML document with CSS and JavaScript. Do not rely on third-party assets or third-party APIs. Use the provided same-origin workspace records API for saved business records; do not add another login service.",
+      "Do not claim that individual staff accounts, role-specific permissions, payment gateways, SMS, email, or external integrations are connected unless implemented. The shared workspace password protects access. For hospital systems, use demo data only and state that it is not for real patient records.",
       "Return only a complete HTML document without Markdown code fences."
     ].join("\n\n");
     const base=(process.env.AI_BASE_URL||"https://api.groq.com/openai/v1").replace(/\/$/,"");
