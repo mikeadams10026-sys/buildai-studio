@@ -21,6 +21,7 @@ const db=process.env.DATABASE_URL?new Pool({
 let dbReady=false;
 const memoryOrders=new Map();
 const memoryRecords=new Map();
+const memoryActivity=new Map();
 if(db)db.on("error",e=>console.error("PostgreSQL pool error:",e.message));
 
 async function initDb(){
@@ -31,6 +32,8 @@ async function initDb(){
     await db.query("ALTER TABLE build_orders ADD COLUMN IF NOT EXISTS password_hash TEXT");
     await db.query("CREATE TABLE IF NOT EXISTS workspace_records (id UUID PRIMARY KEY,workspace_id UUID NOT NULL REFERENCES build_orders(id) ON DELETE CASCADE,collection TEXT NOT NULL,data_json JSONB NOT NULL,created_at TIMESTAMPTZ DEFAULT NOW(),updated_at TIMESTAMPTZ DEFAULT NOW())");
     await db.query("CREATE INDEX IF NOT EXISTS workspace_records_lookup ON workspace_records(workspace_id,collection,created_at DESC)");
+    await db.query("CREATE TABLE IF NOT EXISTS workspace_activity (id UUID PRIMARY KEY,workspace_id UUID NOT NULL REFERENCES build_orders(id) ON DELETE CASCADE,action TEXT NOT NULL,collection TEXT NOT NULL,record_id UUID,summary TEXT NOT NULL,before_json JSONB,after_json JSONB,occurred_at TIMESTAMPTZ DEFAULT NOW())");
+    await db.query("CREATE INDEX IF NOT EXISTS workspace_activity_lookup ON workspace_activity(workspace_id,occurred_at DESC)");
     dbReady=true;console.log("BuildAI Studio PostgreSQL storage ready.");
   }catch(e){dbReady=false;console.error("Database unavailable; using temporary in-memory storage:",e.message);}
 }
@@ -52,7 +55,8 @@ async function saveProject(item){
 function capabilitiesFor(type,features){
   const common=[
     {title:"Dashboard overview",description:"A central dashboard with summary cards, key totals and recent activity."},
-    {title:"Manage records",description:"Create, view, edit and organise records using forms and tables."},
+    {title:"Manage and edit records",description:"Create, view and edit any record. Every record table includes a clearly labelled Edit action and flexible forms for updating its information."},
+    {title:"History dashboard",description:"Review a chronological audit trail of sign-ins, record creation, edits and deletions across every module, including timestamps and change details."},
     {title:"Search and filters",description:"Find records quickly and filter lists to locate information."},
     {title:"Reports and insights",description:"Review useful totals and activity summaries."},
     {title:"Responsive design",description:"A layout designed for desktop, tablet and mobile screens."}
@@ -163,6 +167,24 @@ function setWorkspaceCookie(res,workspaceId){
 function validCollection(value){
   return typeof value==="string"&&/^[a-z0-9_-]{1,60}$/.test(value);
 }
+async function logWorkspaceActivity(workspaceId,action,collection,recordId,summary,before=null,after=null){
+  const event={
+    id:crypto.randomUUID(),workspace_id:workspaceId,action,
+    collection:collection||"system",record_id:recordId||null,
+    summary:String(summary||"Workspace activity").slice(0,500),
+    before_json:before,after_json:after,occurred_at:new Date().toISOString()
+  };
+  if(dbReady){
+    try{
+      await db.query(
+        "INSERT INTO workspace_activity(id,workspace_id,action,collection,record_id,summary,before_json,after_json) VALUES($1,$2,$3,$4,$5,$6,$7::jsonb,$8::jsonb)",
+        [event.id,event.workspace_id,event.action,event.collection,event.record_id,event.summary,before===null?null:JSON.stringify(before),after===null?null:JSON.stringify(after)]
+      );
+      return;
+    }catch(e){console.error("Could not write workspace activity:",e.message);}
+  }
+  memoryActivity.set(event.id,event);
+}
 function workspaceLoginPage(workspace){
   const rawName=String(workspace.design_json&&workspace.design_json.systemName||workspace.organization||workspace.product_name);
   const name=rawName.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -235,6 +257,8 @@ app.post("/api/orders/:id/build",async(req,res)=>{
       "Required modules: "+features.join(", "),
       "Special requirements: "+notes,
       "Build a professional dashboard with navigation, KPI cards, charts or visual summaries, searchable and filterable data tables, add/edit forms, and a useful screen for every selected module.",
+      "Every data table MUST include a visible button labelled exactly Edit on every record row. Clicking Edit must open a form or modal pre-filled with that record, allow the user to change any of its information, and save the changes through PUT /api/workspaces/"+o.id+"/records/:recordId. Include an Add Record action too. Do not make the Edit button decorative or inert. Support flexible record fields, including optional extra notes/details where appropriate.",
+      "Add a first-class History item in the main navigation and a History dashboard screen. It must load GET /api/workspaces/"+o.id+"/history?limit=500 and display the newest events first in a searchable/filterable table with timestamp, action (sign-in, created, updated, deleted), module/collection, record ID and summary. Show before/after values for edited records in a detail panel or expandable row. Refresh the history after successful create/edit/delete operations. Use the same-origin API, not localStorage, so audit history persists for everyone in the workspace.",
       "For a workplace system, include employee and department directories, staff attendance, leave requests and approvals, task boards, meeting-room schedules, assets, expenses and workplace announcements. Include role-aware navigation for administrator, manager, HR, finance, team leader and employee demo roles.",
       "For a farm system, include farm and plot records, crop planning, planting schedules, input inventory, workers and tasks, harvest weighing with units, produce stock and storage, buyers, sales, outstanding buyer balances, expenses, machinery, weather and yield reports.",
       "For a school system, include student, teacher, class, attendance, fees, examination, parent and student portal screens. For real estate, include property, landlord, tenant, leases, rent, maintenance and sales screens. For hospital, use fictional demo records only. For church, include members, ministries, attendance, events and contributions.",
@@ -297,6 +321,7 @@ app.post("/api/workspaces/:id/login",async(req,res)=>{
     const expected=Buffer.from(workspace.password_hash,"hex"),actual=Buffer.from(passwordHash(password,workspace.password_salt),"hex");
     if(expected.length!==actual.length||!crypto.timingSafeEqual(expected,actual))return res.status(401).json({error:"That password is not correct."});
     setWorkspaceCookie(res,workspace.id);
+    await logWorkspaceActivity(workspace.id,"login","system",null,"Workspace signed in");
     return res.json({ok:true});
   }catch(e){console.error("Workspace login:",e);return res.status(500).json({error:"Could not sign in. Please try again."});}
 });
@@ -304,6 +329,31 @@ function requireWorkspace(req,res,next){
   if(!hasWorkspaceSession(req,req.params.id))return res.status(401).json({error:"Sign in to this workspace first."});
   next();
 }
+app.get("/api/workspaces/:id/history",requireWorkspace,async(req,res)=>{
+  try{
+    const requested=Number.parseInt(String(req.query.limit||"200"),10);
+    const limit=Number.isFinite(requested)?Math.min(500,Math.max(1,requested)):200;
+    if(dbReady){
+      const result=await db.query(
+        "SELECT id,action,collection,record_id,summary,before_json,after_json,occurred_at FROM workspace_activity WHERE workspace_id=$1 ORDER BY occurred_at DESC LIMIT $2",
+        [req.params.id,limit]
+      );
+      return res.json({activities:result.rows.map(row=>({
+        id:row.id,action:row.action,collection:row.collection,recordId:row.record_id,
+        summary:row.summary,before:row.before_json,after:row.after_json,occurredAt:row.occurred_at
+      }))});
+    }
+    const activities=Array.from(memoryActivity.values())
+      .filter(row=>row.workspace_id===req.params.id)
+      .sort((a,b)=>new Date(b.occurred_at)-new Date(a.occurred_at))
+      .slice(0,limit)
+      .map(row=>({
+        id:row.id,action:row.action,collection:row.collection,recordId:row.record_id,
+        summary:row.summary,before:row.before_json,after:row.after_json,occurredAt:row.occurred_at
+      }));
+    return res.json({activities});
+  }catch(e){console.error("Load workspace history:",e);return res.status(500).json({error:"Could not load workspace history."});}
+});
 app.get("/api/workspaces/:id/records",requireWorkspace,async(req,res)=>{
   try{
     const collection=String(req.query.collection||"");
@@ -323,8 +373,8 @@ app.post("/api/workspaces/:id/records",requireWorkspace,async(req,res)=>{
     if(!validCollection(collection)||!data||typeof data!=="object"||Array.isArray(data))return res.status(400).json({error:"Provide a valid collection and record object."});
     if(Buffer.byteLength(JSON.stringify(data),"utf8")>50000)return res.status(413).json({error:"A record must be smaller than 50 KB."});
     const id=crypto.randomUUID();
-    if(dbReady){const q=await db.query("INSERT INTO workspace_records(id,workspace_id,collection,data_json) VALUES($1,$2,$3,$4::jsonb) RETURNING id,data_json,created_at,updated_at",[id,req.params.id,collection,JSON.stringify(data)]);const row=q.rows[0];return res.status(201).json({id:row.id,data:row.data_json,createdAt:row.created_at,updatedAt:row.updated_at});}
-    const row={id,workspace_id:req.params.id,collection,data,created_at:new Date().toISOString(),updated_at:new Date().toISOString()};memoryRecords.set(id,row);return res.status(201).json({id,data,createdAt:row.created_at,updatedAt:row.updated_at});
+    if(dbReady){const q=await db.query("INSERT INTO workspace_records(id,workspace_id,collection,data_json) VALUES($1,$2,$3,$4::jsonb) RETURNING id,data_json,created_at,updated_at",[id,req.params.id,collection,JSON.stringify(data)]);const row=q.rows[0];await logWorkspaceActivity(req.params.id,"created",collection,id,"Created a "+collection.replace(/[_-]/g," ")+" record",null,row.data_json);return res.status(201).json({id:row.id,data:row.data_json,createdAt:row.created_at,updatedAt:row.updated_at});}
+    const row={id,workspace_id:req.params.id,collection,data,created_at:new Date().toISOString(),updated_at:new Date().toISOString()};memoryRecords.set(id,row);await logWorkspaceActivity(req.params.id,"created",collection,id,"Created a "+collection.replace(/[_-]/g," ")+" record",null,data);return res.status(201).json({id,data,createdAt:row.created_at,updatedAt:row.updated_at});
   }catch(e){console.error("Create workspace record:",e);return res.status(500).json({error:"Could not save this record."});}
 });
 app.put("/api/workspaces/:id/records/:recordId",requireWorkspace,async(req,res)=>{
@@ -332,14 +382,14 @@ app.put("/api/workspaces/:id/records/:recordId",requireWorkspace,async(req,res)=
     const data=req.body&&req.body.data;
     if(!data||typeof data!=="object"||Array.isArray(data))return res.status(400).json({error:"Provide a record object."});
     if(Buffer.byteLength(JSON.stringify(data),"utf8")>50000)return res.status(413).json({error:"A record must be smaller than 50 KB."});
-    if(dbReady){const q=await db.query("UPDATE workspace_records SET data_json=$1::jsonb,updated_at=NOW() WHERE id=$2 AND workspace_id=$3 RETURNING id,data_json,created_at,updated_at",[JSON.stringify(data),req.params.recordId,req.params.id]);if(!q.rowCount)return res.status(404).json({error:"Record not found."});const row=q.rows[0];return res.json({id:row.id,data:row.data_json,createdAt:row.created_at,updatedAt:row.updated_at});}
-    const row=memoryRecords.get(req.params.recordId);if(!row||row.workspace_id!==req.params.id)return res.status(404).json({error:"Record not found."});row.data=data;row.updated_at=new Date().toISOString();return res.json({id:row.id,data,createdAt:row.created_at,updatedAt:row.updated_at});
+    if(dbReady){const existing=await db.query("SELECT collection,data_json FROM workspace_records WHERE id=$1 AND workspace_id=$2",[req.params.recordId,req.params.id]);if(!existing.rowCount)return res.status(404).json({error:"Record not found."});const q=await db.query("UPDATE workspace_records SET data_json=$1::jsonb,updated_at=NOW() WHERE id=$2 AND workspace_id=$3 RETURNING id,data_json,created_at,updated_at",[JSON.stringify(data),req.params.recordId,req.params.id]);const row=q.rows[0];const previous=existing.rows[0];await logWorkspaceActivity(req.params.id,"updated",previous.collection,req.params.recordId,"Edited a "+previous.collection.replace(/[_-]/g," ")+" record",previous.data_json,row.data_json);return res.json({id:row.id,data:row.data_json,createdAt:row.created_at,updatedAt:row.updated_at});}
+    const row=memoryRecords.get(req.params.recordId);if(!row||row.workspace_id!==req.params.id)return res.status(404).json({error:"Record not found."});const previous={...row.data};row.data=data;row.updated_at=new Date().toISOString();await logWorkspaceActivity(req.params.id,"updated",row.collection,row.id,"Edited a "+row.collection.replace(/[_-]/g," ")+" record",previous,data);return res.json({id:row.id,data,createdAt:row.created_at,updatedAt:row.updated_at});
   }catch(e){console.error("Update workspace record:",e);return res.status(500).json({error:"Could not update this record."});}
 });
 app.delete("/api/workspaces/:id/records/:recordId",requireWorkspace,async(req,res)=>{
   try{
-    if(dbReady){const q=await db.query("DELETE FROM workspace_records WHERE id=$1 AND workspace_id=$2",[req.params.recordId,req.params.id]);if(!q.rowCount)return res.status(404).json({error:"Record not found."});return res.json({ok:true});}
-    const row=memoryRecords.get(req.params.recordId);if(!row||row.workspace_id!==req.params.id)return res.status(404).json({error:"Record not found."});memoryRecords.delete(req.params.recordId);return res.json({ok:true});
+    if(dbReady){const existing=await db.query("SELECT collection,data_json FROM workspace_records WHERE id=$1 AND workspace_id=$2",[req.params.recordId,req.params.id]);if(!existing.rowCount)return res.status(404).json({error:"Record not found."});await db.query("DELETE FROM workspace_records WHERE id=$1 AND workspace_id=$2",[req.params.recordId,req.params.id]);const previous=existing.rows[0];await logWorkspaceActivity(req.params.id,"deleted",previous.collection,req.params.recordId,"Deleted a "+previous.collection.replace(/[_-]/g," ")+" record",previous.data_json,null);return res.json({ok:true});}
+    const row=memoryRecords.get(req.params.recordId);if(!row||row.workspace_id!==req.params.id)return res.status(404).json({error:"Record not found."});memoryRecords.delete(req.params.recordId);await logWorkspaceActivity(req.params.id,"deleted",row.collection,row.id,"Deleted a "+row.collection.replace(/[_-]/g," ")+" record",row.data,null);return res.json({ok:true});
   }catch(e){console.error("Delete workspace record:",e);return res.status(500).json({error:"Could not delete this record."});}
 });
 app.get("/api/deployed/:id/content",(req,res)=>res.status(410).send("This content route is no longer used. Open the published workspace link instead."));
