@@ -42,9 +42,17 @@ Subscribe to the \`charge.success\` event. Test-mode and live-mode webhooks are 
 - Set the environment variables above
 - \`npm start\`
 
+## Generated workspace editing and history
+
+Generated management systems include editable record tables. Each row is instructed to show an **Edit** action that opens a pre-filled form so the user can update the record's information.
+
+Published workspaces expose a protected History API at `GET /api/workspaces/:id/history`. The server records workspace sign-ins and record creation, edits, and deletions, including timestamps and before/after values for changes. The generated app is instructed to show these events in a History dashboard and refresh the list after changes.
+
+The `workspace_records` and `workspace_activity` tables are persisted in PostgreSQL when `DATABASE_URL` is configured and the database is available. Without a working database, the local fallback uses in-memory storage; those records and history are lost when the process restarts.
+
 ## Important product scope
 
-The generated system is currently a front-end prototype with sample data. It can be previewed and exported as HTML. Separate customer hosting, production database schemas, secure user accounts and role permissions, real integrations, and automatic publishing to a unique customer URL are not yet implemented.
+The generated application is an AI-created management-system prototype. Its record APIs, shared workspace password and activity audit trail are available in published workspaces. Role labels in generated screens are not a substitute for separately enforced individual user accounts and permissions. Real integrations (such as SMS, email, payment providers and external business services) must be configured separately.
 
 ## Payment safety
 
