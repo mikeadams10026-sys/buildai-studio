@@ -22,17 +22,19 @@ h1{font-size:clamp(39px,5.7vw,66px);line-height:1.04;letter-spacing:-.04em;margi
 .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:17px}.step{border:1px solid var(--line);border-radius:15px;padding:22px;background:#131e2e}.step-no{font-size:12px;color:var(--lime);font-weight:900}.step h3{margin:12px 0 8px}.step p{color:var(--muted);font-size:13px;line-height:1.65}
 .feature-band{display:grid;grid-template-columns:repeat(3,1fr);gap:13px}.feature{padding:17px;border:1px solid var(--line);border-radius:13px;background:#131e2e}.feature b{display:block;margin-bottom:7px}.feature span{font-size:13px;line-height:1.6;color:var(--muted)}
 .modal{position:fixed;inset:0;background:#030712d9;display:none;align-items:center;justify-content:center;padding:18px;z-index:10}.modal.open{display:flex}.dialog{width:min(100%,540px);background:#172235;border:1px solid #40516a;border-radius:18px;padding:25px;max-height:92vh;overflow:auto;box-shadow:0 25px 80px #0009}.dialog-head{display:flex;justify-content:space-between;gap:18px;align-items:flex-start}.dialog h2{margin:0 0 8px}.close{border:0;background:#293a53;color:#fff;border-radius:9px;padding:8px 11px}.field{display:grid;gap:7px;margin:15px 0}.field label{font-size:13px;color:#d6deea}.field input{height:45px;border:1px solid #465773;border-radius:9px;background:#0f1928;color:#fff;padding:0 12px;outline:none}.field input:focus{border-color:var(--lime)}.form-note{color:#aab8cb;font-size:12px;line-height:1.5}.error{color:#ffb1a9;font-size:13px;min-height:20px}
+.project-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(245px,1fr));gap:14px}.project-card{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:18px;display:flex;flex-direction:column;gap:9px;min-height:170px}.project-card h3{font-size:16px;margin:0}.project-type{color:var(--muted);font-size:13px}.project-status{font-size:11px;color:var(--lime);font-weight:800;letter-spacing:.04em;text-transform:uppercase}.project-date{font-size:11px;color:#91a0b4}.project-open{display:inline-flex;align-self:flex-start;margin-top:auto;padding:10px 13px;border-radius:9px;background:var(--lime);color:#17220d;font-size:12px;font-weight:800}.empty-projects{grid-column:1/-1;padding:22px;border:1px dashed #526078;border-radius:14px;color:var(--muted);text-align:center;line-height:1.6}
 footer{border-top:1px solid var(--line);padding:28px 24px;text-align:center;color:#93a1b4;font-size:12px}
 @media(max-width:900px){.hero{grid-template-columns:1fr;padding-top:60px}.mock{max-width:600px}.products{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:600px){.topbar{padding:0 17px}.nav a:not(.nav-cta){display:none}.hero{padding:48px 18px}.products,.steps,.feature-band{grid-template-columns:1fr}.section{padding:55px 18px}.product{min-height:0}.product p{min-height:0}.mock{padding:13px}.mock-card{padding:12px}}
 </style>
 </head>
 <body>
-<header class="topbar"><a class="brand" href="/"><span class="logo">B</span><span>BuildAI Studio</span></a><nav class="nav"><a href="#systems">Systems</a><a href="#capabilities">Capabilities</a><a href="#how">How it works</a><a href="#systems" class="nav-cta">Start developing</a></nav></header>
+<header class="topbar"><a class="brand" href="/"><span class="logo">B</span><span>BuildAI Studio</span></a><nav class="nav"><a href="#systems">Systems</a><a href="#myProjects">My Projects</a><a href="#capabilities">Capabilities</a><a href="#how">How it works</a><a href="#systems" class="nav-cta">Start developing</a></nav></header>
 <section class="hero">
 <div><span class="eyebrow">✦ AI-POWERED SYSTEM DEVELOPMENT</span><h1>Build the system<br><span style="color:var(--lime)">your organisation needs.</span></h1><p>Develop a tailored management-system prototype for a school, church, hospital, real estate company or office workplace. Choose the modules, describe your needs and let BuildAI Studio create a system you can preview and publish online.</p><div class="hero-actions"><a class="primary" href="#systems">Start developing</a><a class="secondary" href="#capabilities">Explore capabilities</a></div><p class="hero-note">No checkout or payment setup is required to develop a system. Build online, preview, export and deploy.</p></div>
 <div class="mock"><div class="mock-top"><b>MANAGEMENT DASHBOARD</b><span>LIVE PREVIEW CONCEPT</span></div><div class="mock-grid"><div class="mock-card"><small>Registered records</small><b>1,284</b></div><div class="mock-card"><small>Activities this month</small><b>356</b></div><div class="mock-card"><small>Payments recorded</small><b>GH₵24k</b></div><div class="mock-card"><small>Reports generated</small><b>48</b></div></div><div class="mock-chart"><span style="--h:42%"></span><span style="--h:65%"></span><span style="--h:52%"></span><span style="--h:82%"></span><span style="--h:69%"></span><span style="--h:96%"></span><span style="--h:75%"></span><span style="--h:88%"></span></div></div>
 </section>
+<section class="section projects-section" id="myProjects"><div class="section-head"><h2>My Projects</h2><p>Projects started in this browser appear here. Open one to continue designing, previewing or publishing it.</p></div><div id="myProjectsList" class="project-grid" aria-live="polite"><p class="empty-projects">You have not started a project in this browser yet. Choose a system below to begin.</p></div></section>
 <div class="trust">One studio · Six institution types · Custom modules · Online preview and deployment</div>
 <section class="section" id="systems"><div class="section-head"><h2>Choose what you want to develop</h2><p>Start with an institution type. You can rename the system, choose its colours and select the features you need in the next step.</p></div>
 <div class="products">
@@ -61,8 +63,76 @@ footer{border-top:1px solid var(--line);padding:28px 24px;text-align:center;colo
 <script>
 const modal=document.getElementById("startModal"),form=document.getElementById("startForm"),errorBox=document.getElementById("startError"),startButton=document.getElementById("startButton");
 let selectedProduct="";
+const MY_PROJECTS_KEY="buildai_studio_my_projects_v1";
+function readMyProjects(){
+  try{
+    const value=JSON.parse(localStorage.getItem(MY_PROJECTS_KEY)||"[]");
+    return Array.isArray(value)?value:[];
+  }catch(error){
+    console.warn("Could not read My Projects from this browser:",error);
+    return [];
+  }
+}
+function rememberMyProject(project){
+  if(!project||!project.id)return;
+  const projects=readMyProjects();
+  const entry={
+    id:String(project.id),
+    productId:String(project.productId||""),
+    productName:String(project.productName||"Management System"),
+    organization:String(project.organization||"Unnamed organisation"),
+    nextUrl:"/builder.html?order="+encodeURIComponent(String(project.id)),
+    status:String(project.status||"In progress"),
+    createdAt:project.createdAt||new Date().toISOString()
+  };
+  const index=projects.findIndex(item=>item&&item.id===entry.id);
+  if(index>=0)projects[index]={...projects[index],...entry};
+  else projects.unshift(entry);
+  try{
+    localStorage.setItem(MY_PROJECTS_KEY,JSON.stringify(projects.slice(0,50)));
+  }catch(error){
+    console.warn("Could not save My Projects in this browser:",error);
+  }
+  renderMyProjects();
+}
+function renderMyProjects(){
+  const container=document.getElementById("myProjectsList");
+  if(!container)return;
+  container.replaceChildren();
+  const projects=readMyProjects();
+  if(!projects.length){
+    const empty=document.createElement("p");
+    empty.className="empty-projects";
+    empty.textContent="You have not started a project in this browser yet. Choose a system below to begin.";
+    container.appendChild(empty);
+    return;
+  }
+  projects.forEach(project=>{
+    const card=document.createElement("article");
+    card.className="project-card";
+    const status=document.createElement("span");
+    status.className="project-status";
+    status.textContent=project.status||"In progress";
+    const title=document.createElement("h3");
+    title.textContent=project.organization||"Unnamed organisation";
+    const type=document.createElement("div");
+    type.className="project-type";
+    type.textContent=project.productName||"Management System";
+    const date=document.createElement("div");
+    date.className="project-date";
+    const parsedDate=new Date(project.createdAt||Date.now());
+    date.textContent="Started "+(Number.isNaN(parsedDate.getTime())?"recently":parsedDate.toLocaleDateString());
+    const link=document.createElement("a");
+    link.className="project-open";
+    link.href="/builder.html?order="+encodeURIComponent(project.id);
+    link.textContent="Open project";
+    card.append(status,title,type,date,link);
+    container.appendChild(card);
+  });
+}
 const productNames={school:"School Management System",real_estate:"Real Estate Management System",hospital:"Hospital Management System",church:"Church Management System",workplace:"Workplace Management System",farm:"Farm Management System"};
 document.getElementById("year").textContent=new Date().getFullYear();
+renderMyProjects();
 document.querySelectorAll("[data-system]").forEach(button=>button.addEventListener("click",()=>{selectedProduct=button.dataset.system;document.getElementById("selectedSystem").textContent=productNames[selectedProduct];errorBox.textContent="";modal.classList.add("open");document.getElementById("customerName").focus();}));
 function closeModal(){modal.classList.remove("open");}
 document.getElementById("closeModal").addEventListener("click",closeModal);
@@ -74,6 +144,7 @@ form.addEventListener("submit",async event=>{
   try{
     const response=await fetch("/api/orders",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
     const result=await response.json();if(!response.ok)throw new Error(result.error||"Could not start your project.");
+    rememberMyProject({id:result.id,productId:selectedProduct,productName:productNames[selectedProduct],organization:payload.organization,status:"In progress",createdAt:new Date().toISOString()});
     location.href=result.nextUrl;
   }catch(error){errorBox.textContent=error.message;startButton.disabled=false;startButton.textContent="Open development studio";}
 });
