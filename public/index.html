@@ -63,72 +63,51 @@ footer{border-top:1px solid var(--line);padding:28px 24px;text-align:center;colo
 <script>
 const modal=document.getElementById("startModal"),form=document.getElementById("startForm"),errorBox=document.getElementById("startError"),startButton=document.getElementById("startButton");
 let selectedProduct="";
-const MY_PROJECTS_KEY="buildai_studio_my_projects_v1";
-function readMyProjects(){
-  try{
-    const value=JSON.parse(localStorage.getItem(MY_PROJECTS_KEY)||"[]");
-    return Array.isArray(value)?value:[];
-  }catch(error){
-    console.warn("Could not read My Projects from this browser:",error);
-    return [];
-  }
-}
-function rememberMyProject(project){
-  if(!project||!project.id)return;
-  const projects=readMyProjects();
-  const entry={
-    id:String(project.id),
-    productId:String(project.productId||""),
-    productName:String(project.productName||"Management System"),
-    organization:String(project.organization||"Unnamed organisation"),
-    nextUrl:"/builder.html?order="+encodeURIComponent(String(project.id)),
-    status:String(project.status||"In progress"),
-    createdAt:project.createdAt||new Date().toISOString()
-  };
-  const index=projects.findIndex(item=>item&&item.id===entry.id);
-  if(index>=0)projects[index]={...projects[index],...entry};
-  else projects.unshift(entry);
-  try{
-    localStorage.setItem(MY_PROJECTS_KEY,JSON.stringify(projects.slice(0,50)));
-  }catch(error){
-    console.warn("Could not save My Projects in this browser:",error);
-  }
-  renderMyProjects();
-}
-function renderMyProjects(){
+async function renderMyProjects(){
   const container=document.getElementById("myProjectsList");
   if(!container)return;
   container.replaceChildren();
-  const projects=readMyProjects();
-  if(!projects.length){
-    const empty=document.createElement("p");
-    empty.className="empty-projects";
-    empty.textContent="You have not started a project in this browser yet. Choose a system below to begin.";
-    container.appendChild(empty);
-    return;
+  try{
+    const response=await fetch("/api/orders",{credentials:"same-origin"});
+    const result=await response.json();
+    if(!response.ok)throw new Error(result.error||"Could not load projects.");
+    const projects=Array.isArray(result.orders)?result.orders:[];
+    if(!projects.length){
+      const empty=document.createElement("p");
+      empty.className="empty-projects";
+      empty.textContent="You have not started a project on this device yet. Choose a system below to begin.";
+      container.appendChild(empty);
+      return;
+    }
+    projects.forEach(project=>{
+      const card=document.createElement("article");
+      card.className="project-card";
+      const status=document.createElement("span");
+      status.className="project-status";
+      status.textContent=project.status==="deployed"?"Published":project.status==="generated"?"Preview ready":project.status==="design_submitted"?"Design submitted":"In progress";
+      const title=document.createElement("h3");
+      title.textContent=project.organization||"Unnamed organisation";
+      const type=document.createElement("div");
+      type.className="project-type";
+      type.textContent=project.product_name||"Management System";
+      const date=document.createElement("div");
+      date.className="project-date";
+      const parsedDate=new Date(project.created_at||Date.now());
+      date.textContent="Started "+(Number.isNaN(parsedDate.getTime())?"recently":parsedDate.toLocaleDateString());
+      const link=document.createElement("a");
+      link.className="project-open";
+      link.href="/builder.html?order="+encodeURIComponent(project.id);
+      link.textContent="Open project";
+      card.append(status,title,type,date,link);
+      container.appendChild(card);
+    });
+  }catch(error){
+    const message=document.createElement("p");
+    message.className="empty-projects";
+    message.textContent="Could not load your saved projects. Please refresh the page.";
+    container.appendChild(message);
+    console.error("Load My Projects:",error);
   }
-  projects.forEach(project=>{
-    const card=document.createElement("article");
-    card.className="project-card";
-    const status=document.createElement("span");
-    status.className="project-status";
-    status.textContent=project.status||"In progress";
-    const title=document.createElement("h3");
-    title.textContent=project.organization||"Unnamed organisation";
-    const type=document.createElement("div");
-    type.className="project-type";
-    type.textContent=project.productName||"Management System";
-    const date=document.createElement("div");
-    date.className="project-date";
-    const parsedDate=new Date(project.createdAt||Date.now());
-    date.textContent="Started "+(Number.isNaN(parsedDate.getTime())?"recently":parsedDate.toLocaleDateString());
-    const link=document.createElement("a");
-    link.className="project-open";
-    link.href="/builder.html?order="+encodeURIComponent(project.id);
-    link.textContent="Open project";
-    card.append(status,title,type,date,link);
-    container.appendChild(card);
-  });
 }
 const productNames={school:"School Management System",real_estate:"Real Estate Management System",hospital:"Hospital Management System",church:"Church Management System",workplace:"Workplace Management System",farm:"Farm Management System"};
 document.getElementById("year").textContent=new Date().getFullYear();
@@ -144,7 +123,7 @@ form.addEventListener("submit",async event=>{
   try{
     const response=await fetch("/api/orders",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
     const result=await response.json();if(!response.ok)throw new Error(result.error||"Could not start your project.");
-    rememberMyProject({id:result.id,productId:selectedProduct,productName:productNames[selectedProduct],organization:payload.organization,status:"In progress",createdAt:new Date().toISOString()});
+    await renderMyProjects();
     location.href=result.nextUrl;
   }catch(error){errorBox.textContent=error.message;startButton.disabled=false;startButton.textContent="Open development studio";}
 });
