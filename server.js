@@ -30,6 +30,8 @@ async function initDb(){
     await db.query("CREATE TABLE IF NOT EXISTS build_orders (id UUID PRIMARY KEY,product_type TEXT NOT NULL,product_name TEXT NOT NULL,customer_name TEXT NOT NULL,email TEXT NOT NULL,phone TEXT NOT NULL,organization TEXT NOT NULL,amount_pesewas BIGINT NOT NULL DEFAULT 0,currency TEXT NOT NULL DEFAULT 'GHS',status TEXT NOT NULL,payment_provider TEXT,paystack_reference TEXT UNIQUE,design_json JSONB,generated_html TEXT,password_salt TEXT,password_hash TEXT,created_at TIMESTAMPTZ DEFAULT NOW(),updated_at TIMESTAMPTZ DEFAULT NOW())");
     await db.query("ALTER TABLE build_orders ADD COLUMN IF NOT EXISTS password_salt TEXT");
     await db.query("ALTER TABLE build_orders ADD COLUMN IF NOT EXISTS password_hash TEXT");
+    await db.query("ALTER TABLE build_orders ADD COLUMN IF NOT EXISTS device_id TEXT");
+    await db.query("CREATE INDEX IF NOT EXISTS idx_build_orders_device_id ON build_orders(device_id)");
     await db.query("CREATE TABLE IF NOT EXISTS workspace_records (id UUID PRIMARY KEY,workspace_id UUID NOT NULL REFERENCES build_orders(id) ON DELETE CASCADE,collection TEXT NOT NULL,data_json JSONB NOT NULL,created_at TIMESTAMPTZ DEFAULT NOW(),updated_at TIMESTAMPTZ DEFAULT NOW())");
     await db.query("CREATE INDEX IF NOT EXISTS workspace_records_lookup ON workspace_records(workspace_id,collection,created_at DESC)");
     await db.query("CREATE TABLE IF NOT EXISTS workspace_activity (id UUID PRIMARY KEY,workspace_id UUID NOT NULL REFERENCES build_orders(id) ON DELETE CASCADE,action TEXT NOT NULL,collection TEXT NOT NULL,record_id UUID,summary TEXT NOT NULL,before_json JSONB,after_json JSONB,occurred_at TIMESTAMPTZ DEFAULT NOW())");
@@ -38,10 +40,10 @@ async function initDb(){
   }catch(e){dbReady=false;console.error("Database unavailable; using temporary in-memory storage:",e.message);}
 }
 function siteUrl(req){return BASE_URL||((req.headers["x-forwarded-proto"]||req.protocol)+"://"+req.get("host"));}
-function normalize(row){if(!row)return null;return{id:row.id,product_type:row.product_type,product_name:row.product_name,customer_name:row.customer_name,email:row.email||"",phone:row.phone||"",organization:row.organization,status:row.status,design_json:row.design_json||null,generated_html:row.generated_html||null,password_salt:row.password_salt||null,password_hash:row.password_hash||null,created_at:row.created_at||new Date().toISOString()};}
+function normalize(row){if(!row)return null;return{id:row.id,product_type:row.product_type,product_name:row.product_name,customer_name:row.customer_name,email:row.email||"",phone:row.phone||"",organization:row.organization,status:row.status,device_id:row.device_id||null,design_json:row.design_json||null,generated_html:row.generated_html||null,password_salt:row.password_salt||null,password_hash:row.password_hash||null,created_at:row.created_at||new Date().toISOString()};}
 async function createProject(data){
-  const item={id:crypto.randomUUID(),product_type:data.productId,product_name:catalog[data.productId].name,customer_name:data.customerName,email:data.email||"",phone:data.phone||"",organization:data.organization,status:"draft",design_json:null,generated_html:null,password_salt:null,password_hash:null,created_at:new Date().toISOString()};
-  if(dbReady){try{await db.query("INSERT INTO build_orders(id,product_type,product_name,customer_name,email,phone,organization,amount_pesewas,currency,status,payment_provider) VALUES($1,$2,$3,$4,$5,$6,$7,0,'GHS','draft','none')",[item.id,item.product_type,item.product_name,item.customer_name,item.email,item.phone,item.organization]);return item;}catch(e){dbReady=false;console.error("Database write failed; using memory:",e.message);}}
+  const item={id:crypto.randomUUID(),product_type:data.productId,product_name:catalog[data.productId].name,customer_name:data.customerName,email:data.email||"",phone:data.phone||"",organization:data.organization,status:"draft",device_id:data.deviceId,design_json:null,generated_html:null,password_salt:null,password_hash:null,created_at:new Date().toISOString()};
+  if(dbReady){try{await db.query("INSERT INTO build_orders(id,product_type,product_name,customer_name,email,phone,organization,amount_pesewas,currency,status,payment_provider,device_id) VALUES($1,$2,$3,$4,$5,$6,$7,0,'GHS','draft','none',$8)",[item.id,item.product_type,item.product_name,item.customer_name,item.email,item.phone,item.organization,item.device_id]);return item;}catch(e){dbReady=false;console.error("Database write failed; using memory:",e.message);}}
   memoryOrders.set(item.id,item);return item;
 }
 async function getProject(id){
@@ -51,6 +53,46 @@ async function getProject(id){
 async function saveProject(item){
   if(dbReady){try{await db.query("UPDATE build_orders SET design_json=$1::jsonb,generated_html=$2,status=$3,password_salt=$4,password_hash=$5,updated_at=NOW() WHERE id=$6",[item.design_json?JSON.stringify(item.design_json):null,item.generated_html,item.status,item.password_salt||null,item.password_hash||null,item.id]);return;}catch(e){dbReady=false;console.error("Database update failed; using memory:",e.message);}}
   memoryOrders.set(item.id,item);
+}
+function parseCookieHeader(header,name){
+  const prefix=name+"=";
+  const entry=String(header||"").split(";").map(part=>part.trim()).find(part=>part.startsWith(prefix));
+  if(!entry)return null;
+  try{return decodeURIComponent(entry.slice(prefix.length));}catch(_){return null;}
+}
+const DEVICE_COOKIE_SECRET=process.env.COOKIE_SECRET||process.env.SESSION_SECRET||process.env.GROQ_API_KEY||crypto.randomBytes(32).toString("hex");
+if(!process.env.COOKIE_SECRET)console.warn("COOKIE_SECRET is not set; using an existing server secret or a temporary process secret for device cookies.");
+function deviceCookieSignature(deviceId){return crypto.createHmac("sha256",DEVICE_COOKIE_SECRET).update(deviceId).digest("hex");}
+function ensureDevice(req,res,next){
+  const value=parseCookieHeader(req.headers.cookie,"device_id");
+  let deviceId=null;
+  if(value){
+    const parts=value.split(".");
+    if(parts.length===2&&/^[a-f0-9]{64}$/.test(parts[0])&&/^[a-f0-9]{64}$/.test(parts[1])){
+      const expected=Buffer.from(deviceCookieSignature(parts[0]),"hex");
+      const supplied=Buffer.from(parts[1],"hex");
+      if(expected.length===supplied.length&&crypto.timingSafeEqual(expected,supplied))deviceId=parts[0];
+    }
+  }
+  if(!deviceId){
+    deviceId=crypto.randomBytes(32).toString("hex");
+    const cookieValue=encodeURIComponent(deviceId+"."+deviceCookieSignature(deviceId));
+    res.append("Set-Cookie","device_id="+cookieValue+"; HttpOnly; SameSite=Lax; Path=/; Max-Age=31536000"+(process.env.NODE_ENV==="production"?"; Secure":""));
+  }
+  req.deviceId=deviceId;
+  next();
+}
+function requireOwnedProject(req,res,next){
+  const id=req.params.id;
+  if(dbReady){
+    db.query("SELECT id FROM build_orders WHERE id=$1 AND device_id=$2",[id,req.deviceId])
+      .then(result=>result.rowCount?next():res.status(404).json({error:"Project not found."}))
+      .catch(error=>{console.error("Check project ownership:",error.message);res.status(500).json({error:"Could not verify project ownership."});});
+    return;
+  }
+  const item=memoryOrders.get(id);
+  if(!item||item.device_id!==req.deviceId)return res.status(404).json({error:"Project not found."});
+  next();
 }
 function capabilitiesFor(type,features){
   const common=[
@@ -192,10 +234,23 @@ function workspaceLoginPage(workspace){
 }
 
 
+app.set("trust proxy",1);
 app.use(express.json({limit:"2mb"}));
+app.use(ensureDevice);
 app.use(express.static(path.join(__dirname,"public")));
 app.get("/api/health",(req,res)=>res.json({ok:true,databaseReady:dbReady,storageMode:dbReady?"postgresql":"temporary-memory",aiConfigured:Boolean(process.env.GROQ_API_KEY),paymentsRequired:false}));
 app.get("/api/catalog",(req,res)=>res.json({products:Object.entries(catalog).map(([id,p])=>({id,name:p.name}))}));
+
+app.get("/api/orders",async(req,res)=>{
+  try{
+    if(dbReady){
+      const result=await db.query("SELECT id,product_type,product_name,organization,status,created_at,updated_at FROM build_orders WHERE device_id=$1 ORDER BY updated_at DESC NULLS LAST,created_at DESC",[req.deviceId]);
+      return res.json({orders:result.rows});
+    }
+    const orders=Array.from(memoryOrders.values()).filter(item=>item.device_id===req.deviceId).sort((a,b)=>new Date(b.created_at)-new Date(a.created_at)).map(item=>({id:item.id,product_type:item.product_type,product_name:item.product_name,organization:item.organization,status:item.status,created_at:item.created_at,updated_at:item.updated_at||item.created_at}));
+    return res.json({orders});
+  }catch(e){console.error("List projects:",e);return res.status(500).json({error:"Could not load your projects."});}
+});
 
 app.post("/api/orders",async(req,res)=>{
   try{
@@ -208,12 +263,12 @@ app.post("/api/orders",async(req,res)=>{
     if(customerName.length<2||customerName.length>120)return res.status(400).json({error:"Enter your name."});
     if(organization.length<2||organization.length>160)return res.status(400).json({error:"Enter your organisation name."});
     if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return res.status(400).json({error:"Enter a valid email or leave it blank."});
-    const item=await createProject({productId,customerName,organization,email,phone});
+    const item=await createProject({productId,customerName,organization,email,phone,deviceId:req.deviceId});
     return res.json({ok:true,id:item.id,nextUrl:"/builder.html?order="+encodeURIComponent(item.id)});
   }catch(e){console.error("Start project:",e);return res.status(500).json({error:"Could not start the project. Please try again."});}
 });
 
-app.get("/api/orders/:id/preview",async(req,res)=>{
+app.get("/api/orders/:id/preview",requireOwnedProject,async(req,res)=>{
   try{
     const o=await getProject(req.params.id);
     if(!o||!o.generated_html)return res.status(404).json({error:"No generated preview exists yet."});
@@ -221,7 +276,7 @@ app.get("/api/orders/:id/preview",async(req,res)=>{
   }catch(e){console.error("Load project preview:",e);return res.status(500).json({error:"Could not load the saved preview."});}
 });
 
-app.get("/api/orders/:id",async(req,res)=>{
+app.get("/api/orders/:id",requireOwnedProject,async(req,res)=>{
   try{
     const o=await getProject(req.params.id);
     if(!o)return res.status(404).json({error:"Project not found. Start a new project from the home page."});
@@ -229,7 +284,7 @@ app.get("/api/orders/:id",async(req,res)=>{
   }catch(e){console.error("Load project:",e);return res.status(500).json({error:"Could not load this project."});}
 });
 
-app.post("/api/orders/:id/build",async(req,res)=>{
+app.post("/api/orders/:id/build",requireOwnedProject,async(req,res)=>{
   try{
     const o=await getProject(req.params.id);
     if(!o)return res.status(404).json({error:"Project not found."});
@@ -288,7 +343,7 @@ app.post("/api/orders/:id/build",async(req,res)=>{
   }catch(e){console.error("Develop system:",e);return res.status(500).json({error:"Could not develop the management system. Please try again."});}
 });
 
-app.post("/api/orders/:id/deploy",async(req,res)=>{
+app.post("/api/orders/:id/deploy",requireOwnedProject,async(req,res)=>{
   try{
     const o=await getProject(req.params.id);
     if(!o||!o.generated_html)return res.status(409).json({error:"Develop your management system first, then deploy it."});
@@ -393,7 +448,7 @@ app.delete("/api/workspaces/:id/records/:recordId",requireWorkspace,async(req,re
   }catch(e){console.error("Delete workspace record:",e);return res.status(500).json({error:"Could not delete this record."});}
 });
 app.get("/api/deployed/:id/content",(req,res)=>res.status(410).send("This content route is no longer used. Open the published workspace link instead."));
-app.get("/api/orders/:id/export",async(req,res)=>{
+app.get("/api/orders/:id/export",requireOwnedProject,async(req,res)=>{
   try{
     const o=await getProject(req.params.id);
     if(!o||!o.generated_html)return res.status(404).send("No generated application found.");
