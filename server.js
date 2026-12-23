@@ -11,6 +11,7 @@ const catalog={
   hospital:{name:"Hospital Management System"},
   church:{name:"Church Management System"},
   workplace:{name:"Workplace Management System"},
+  office_management:{name:"Office Management System"},
   farm:{name:"Farm Management System"}
 };
 const db=process.env.DATABASE_URL?new Pool({
@@ -161,6 +162,20 @@ function capabilitiesFor(type,features){
       "Workplace announcements":"Publish internal notices, updates and staff communications.",
       "Performance reviews":"Record objectives, feedback, review dates and development actions.",
       "Workplace reports":"Attendance, leave, task completion, asset and expense summaries."
+    },
+    office_management:{
+      "Visitor and reception management":"Register visitors, record the people they are meeting, arrival and departure times, and visitor status.",
+      "Correspondence and mail register":"Log incoming and outgoing letters, parcels, reference numbers, recipients and follow-up actions.",
+      "Meeting rooms and office calendar":"Schedule meetings, reserve rooms, record agendas and track attendance.",
+      "Facilities and maintenance requests":"Track office repairs, cleaning, utilities, service requests and resolution status.",
+      "Office supplies and procurement":"Monitor stationery and consumables, stock levels, purchase requests, suppliers and deliveries.",
+      "Document and file register":"Organise office documents, file references, categories, owners and review dates.",
+      "Administrative tasks and follow-ups":"Assign office tasks, responsible staff, priorities, due dates and completion status.",
+      "Office asset register":"Track furniture, computers, equipment, locations, assigned custodians and condition.",
+      "Invoices and expense records":"Record supplier invoices, office expenses, payment status and supporting notes.",
+      "Staff and department directory":"Maintain staff contact details, office roles, departments and internal extensions.",
+      "Announcements and notices":"Publish office notices, circulars, procedures and important updates.",
+      "Office operations reports":"Summarise visitors, correspondence, room use, supplies, maintenance and expenses."
     },
     farm:{
       "Farm profiles":"Farm names, locations, land sizes, ownership and farm IDs.",
@@ -315,6 +330,7 @@ app.post("/api/orders/:id/build",requireOwnedProject,async(req,res)=>{
       "Every data table MUST include a visible button labelled exactly Edit on every record row. Clicking Edit must open a form or modal pre-filled with that record, allow the user to change any of its information, and save the changes through PUT /api/workspaces/"+o.id+"/records/:recordId. Include an Add Record action too. Do not make the Edit button decorative or inert. Support flexible record fields, including optional extra notes/details where appropriate.",
       "Add a first-class History item in the main navigation and a History dashboard screen. It must load GET /api/workspaces/"+o.id+"/history?limit=500 and display the newest events first in a searchable/filterable table with timestamp, action (login, created, updated, deleted), module/collection, record ID and summary. Show before/after values for edited records in a detail panel or expandable row. Refresh the history after successful create/edit/delete operations. Use the same-origin API, not localStorage, so audit history persists for everyone in the workspace. In the builder preview, the workspace may not yet have a published login session; handle a 401 response gracefully and show a note that live history becomes available after the workspace is published and signed in.",
       "For a workplace system, include employee and department directories, staff attendance, leave requests and approvals, task boards, meeting-room schedules, assets, expenses and workplace announcements. Include role-aware navigation for administrator, manager, HR, finance, team leader and employee demo roles.",
+      "For an office management system, focus on office administration: a reception dashboard, visitor log with check-in/check-out, incoming and outgoing correspondence register, meeting and room bookings, facilities and maintenance requests, supplies and procurement, document and file register, office asset register, administrative task follow-ups, supplier invoices and expense records, staff directory, notices and office operations reports. Include administrator, receptionist, office manager, facilities, procurement and finance demo roles.",
       "For a farm system, include farm and plot records, crop planning, planting schedules, input inventory, workers and tasks, harvest weighing with units, produce stock and storage, buyers, sales, outstanding buyer balances, expenses, machinery, weather and yield reports.",
       "For a school system, include student, teacher, class, attendance, fees, examination, parent and student portal screens. For real estate, include property, landlord, tenant, leases, rent, maintenance and sales screens. For hospital, use fictional demo records only. For church, include members, ministries, attendance, events and contributions.",
       "Make front-end controls work: navigation, tabs, search, filters, add/edit forms and sample data interactions. Use realistic fictional demo records. Make the design polished and appropriate for this organisation.",
