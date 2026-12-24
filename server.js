@@ -273,7 +273,7 @@ app.post("/api/orders/:id/build",async(req,res)=>{
     const response=await fetch(base+"/chat/completions",{
       method:"POST",
       headers:{Authorization:"Bearer "+process.env.GROQ_API_KEY,"Content-Type":"application/json"},
-      body:JSON.stringify({model,temperature:0.25,max_tokens:7000,messages:[
+      body:JSON.stringify({model,temperature:0.25,max_tokens:6000,messages:[
         {role:"system",content:"You are BuildAI Studio, a senior product designer and front-end application builder. Return one complete, attractive, functional demo management application as a single HTML document. Return HTML only."},
         {role:"user",content:prompt}
       ]})
