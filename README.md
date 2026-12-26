@@ -42,6 +42,37 @@ Subscribe to the \`charge.success\` event. Test-mode and live-mode webhooks are 
 - Set the environment variables above
 - \`npm start\`
 
+## Offline AI (local model)
+
+BuildAI Studio can generate management-system prototypes without a cloud AI key by using a local model through [llama.cpp](https://github.com/ggml-org/llama.cpp). The default lightweight model is Qwen2.5-Coder-0.5B-Instruct in Q4_K_M GGUF format.
+
+### One-time setup (internet required)
+
+On Debian/Ubuntu Linux, clone this repository, install the Node dependencies, then download/build the local model:
+
+\`\`\`bash
+npm install
+npm run offline:install
+\`\`\`
+
+The setup script downloads the model once (about 491 MB) and builds the llama.cpp server. The downloaded model is stored outside this Git repository in your user data directory.
+
+### Start BuildAI Studio offline
+
+\`\`\`bash
+npm run offline:start
+\`\`\`
+
+Open **http://localhost:3000**. The launcher starts the local model server on 127.0.0.1:9931 and BuildAI Studio in offline mode. Once the model and application dependencies are installed, generation does not require an internet connection.
+
+### Important limits
+
+- The public Render website cannot use a model installed on your Chromebook. For offline generation, run this repository locally and open the localhost address above.
+- The small local model is designed for low-memory computers. It can produce simpler prototypes and may be less capable than the online model.
+- Local projects use the existing in-memory fallback when no PostgreSQL database is configured. Export important generated HTML files before stopping the local server.
+- Publishing a workspace online still requires a working PostgreSQL database and an internet connection.
+- Keep the model files out of GitHub; the installer stores them outside the repository.
+
 ## Generated workspace editing and history
 
 Generated management systems include editable record tables. Each row is instructed to show an **Edit** action that opens a pre-filled form so the user can update the record's information.

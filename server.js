@@ -138,6 +138,36 @@ function capabilitiesFor(type,features){
   return common.concat((features||[]).map(name=>({title:name,description:(details[type]&&details[type][name])||("A dedicated area for managing "+name.toLowerCase()+".")})));
 }
 
+function getAiConfig(){
+  const requested=String(process.env.AI_MODE||"auto").trim().toLowerCase();
+  if(!["auto","online","offline"].includes(requested)){
+    return {mode:"online",error:"AI_MODE must be auto, online or offline."};
+  }
+  const offline=requested==="offline"||(requested==="auto"&&!process.env.GROQ_API_KEY);
+  if(offline){
+    const maxTokens=Number.parseInt(process.env.OFFLINE_AI_MAX_TOKENS||"2300",10);
+    return {
+      mode:"offline",
+      base:(process.env.OFFLINE_AI_BASE_URL||"http://127.0.0.1:9931/v1").replace(/\/$/,""),
+      model:process.env.OFFLINE_AI_MODEL||"buildai-offline",
+      apiKey:process.env.OFFLINE_AI_API_KEY||"local-no-key",
+      maxTokens:Number.isFinite(maxTokens)&&maxTokens>0?Math.min(maxTokens,3000):2300,
+      timeoutMs:300000
+    };
+  }
+  if(!process.env.GROQ_API_KEY){
+    return {mode:"online",error:"Online AI is not configured. Add GROQ_API_KEY or start BuildAI Studio in offline mode."};
+  }
+  return {
+    mode:"online",
+    base:(process.env.AI_BASE_URL||"https://api.groq.com/openai/v1").replace(/\/$/,""),
+    model:process.env.AI_MODEL||"openai/gpt-oss-120b",
+    apiKey:process.env.GROQ_API_KEY,
+    maxTokens:6000,
+    timeoutMs:120000
+  };
+}
+
 function passwordHash(password,salt){
   return crypto.scryptSync(password,salt,64).toString("hex");
 }
@@ -196,7 +226,21 @@ function workspaceLoginPage(workspace){
 
 app.use(express.json({limit:"2mb"}));
 app.use(express.static(path.join(__dirname,"public")));
-app.get("/api/health",(req,res)=>res.json({ok:true,databaseReady:dbReady,storageMode:dbReady?"postgresql":"temporary-memory",aiConfigured:Boolean(process.env.GROQ_API_KEY),paymentsRequired:false}));
+app.get("/api/health",(req,res)=>{
+  const ai=getAiConfig();
+  return res.json({ok:true,databaseReady:dbReady,storageMode:dbReady?"postgresql":"temporary-memory",aiConfigured:!ai.error,aiMode:ai.mode,aiModel:ai.model||null,paymentsRequired:false});
+});
+app.get("/api/ai/health",async(req,res)=>{
+  const ai=getAiConfig();
+  if(ai.error)return res.json({mode:ai.mode,available:false,reason:ai.error});
+  if(ai.mode==="online")return res.json({mode:"online",available:true,model:ai.model});
+  try{
+    const response=await fetch(ai.base+"/models",{headers:{Authorization:"Bearer "+ai.apiKey},signal:AbortSignal.timeout(1800)});
+    return res.json({mode:"offline",available:response.ok,model:ai.model,reason:response.ok?"":"The local model server did not respond."});
+  }catch(error){
+    return res.json({mode:"offline",available:false,model:ai.model,reason:"Start the local model with bash scripts/run-offline.sh."});
+  }
+});
 app.get("/api/catalog",(req,res)=>res.json({products:Object.entries(catalog).map(([id,p])=>({id,name:p.name}))}));
 
 app.post("/api/orders",async(req,res)=>{
@@ -235,7 +279,8 @@ app.post("/api/orders/:id/build",async(req,res)=>{
   try{
     const o=await getProject(req.params.id);
     if(!o)return res.status(404).json({error:"Project not found."});
-    if(!process.env.GROQ_API_KEY)return res.status(503).json({error:"AI generation is not configured. Add GROQ_API_KEY in Render Environment."});
+    const ai=getAiConfig();
+    if(ai.error)return res.status(503).json({error:ai.error});
     const d=req.body||{};
     const systemName=String(d.systemName||o.organization).trim().slice(0,120);
     const primaryColor=/^#[0-9a-fA-F]{6}$/.test(d.primaryColor)?d.primaryColor:"#6B1A2A";
@@ -247,7 +292,7 @@ app.post("/api/orders/:id/build",async(req,res)=>{
     o.design_json={systemName,primaryColor,accentColor,style,features,notes};
     o.status="design_submitted";await saveProject(o);
     const capabilities=capabilitiesFor(o.product_type,features);
-    const prompt=[
+    const onlinePrompt=[
       "Create a complete, polished and responsive management-system web application prototype.",
       "Institution type: "+o.product_type.replace("_"," "),
       "Organisation name: "+o.organization,
@@ -270,16 +315,36 @@ app.post("/api/orders/:id/build",async(req,res)=>{
       "Do not claim that individual staff accounts, role-specific permissions, payment gateways, SMS, email, or external integrations are connected unless implemented. The shared workspace password protects access. For hospital systems, use demo data only and state that it is not for real patient records.",
       "Return only a complete HTML document without Markdown code fences."
     ].join("\n\n");
-    const base=(process.env.AI_BASE_URL||"https://api.groq.com/openai/v1").replace(/\/$/,"");
-    const model=process.env.AI_MODEL||"openai/gpt-oss-120b";
-    const response=await fetch(base+"/chat/completions",{
-      method:"POST",
-      headers:{Authorization:"Bearer "+process.env.GROQ_API_KEY,"Content-Type":"application/json"},
-      body:JSON.stringify({model,temperature:0.25,max_tokens:6000,messages:[
-        {role:"system",content:"You are BuildAI Studio, a senior product designer and front-end application builder. Return one complete, attractive, functional demo management application as a single HTML document. Return HTML only."},
-        {role:"user",content:prompt}
-      ]})
-    });
+    const offlinePrompt=[
+      "Create one complete, self-contained HTML management system. Return HTML only, with no Markdown fences.",
+      "Organisation: "+o.organization+". System name: "+systemName+". Institution type: "+o.product_type.replace("_"," ")+".",
+      "Design: "+style+". Main colour: "+primaryColor+". Accent colour: "+accentColor+".",
+      "Build these modules: "+features.join(", ")+". Extra requirements: "+notes,
+      "Make a polished responsive dashboard with sidebar navigation, summary cards, module screens, searchable tables, fictional sample records and working Add, Edit and Delete forms. Every form must have a visible Save or Save Changes button and Cancel button.",
+      "Use inline HTML, CSS and JavaScript only. No external libraries, images, APIs or fonts.",
+      "For saved records use same-origin endpoints after workspace sign-in: GET /api/workspaces/"+o.id+"/records?collection=<lowercase_collection>; POST /api/workspaces/"+o.id+"/records with JSON {collection,data}; PUT /api/workspaces/"+o.id+"/records/:recordId with JSON {data}; DELETE /api/workspaces/"+o.id+"/records/:recordId. Use credentials:'same-origin'. If the preview is not signed in yet, explain that saving is enabled after publishing and signing in.",
+      "Include a History screen that loads GET /api/workspaces/"+o.id+"/history?limit=200 after sign-in. Use fictional demonstration data only; hospital screens must not be used for real patient records.",
+      "Keep the code compact but complete so the whole HTML document fits in the response. Return a full <!doctype html> document."
+    ].join("\n\n");
+    const prompt=ai.mode==="offline"?offlinePrompt:onlinePrompt;
+    const base=ai.base;
+    const model=ai.model;
+    let response;
+    try{
+      response=await fetch(base+"/chat/completions",{
+        method:"POST",
+        headers:{Authorization:"Bearer "+ai.apiKey,"Content-Type":"application/json"},
+        body:JSON.stringify({model,temperature:0.25,max_tokens:ai.maxTokens,messages:[
+          {role:"system",content:ai.mode==="offline"?"You are BuildAI Studio, a careful web application builder. Output one complete HTML document only. Keep code concise and functional.":"You are BuildAI Studio, a senior product designer and front-end application builder. Return one complete, attractive, functional demo management application as a single HTML document. Return HTML only."},
+          {role:"user",content:prompt}
+        ]}),
+        signal:AbortSignal.timeout(ai.timeoutMs)
+      });
+    }catch(error){
+      console.error("AI request failed:",error.message);
+      const message=ai.mode==="offline"?"The offline model could not be reached. Start it with bash scripts/run-offline.sh and try again.":"The online AI service could not be reached. Please try again.";
+      return res.status(503).json({error:message});
+    }
     const data=await response.json();
     if(!response.ok){console.error("AI generation:",data);return res.status(502).json({error:data.error&&data.error.message?data.error.message:"AI generation failed."});}
     let html=data.choices&&data.choices[0]&&data.choices[0].message?data.choices[0].message.content||"":"";
