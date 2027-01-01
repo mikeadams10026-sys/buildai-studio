@@ -6,7 +6,9 @@ self.addEventListener("install",event=>{
 });
 
 self.addEventListener("activate",event=>{
-  event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key.startsWith("buildai-studio-shell-")&&key!==CACHE_NAME).map(key=>caches.delete(key)))).then(()=>self.clients.claim()));
+  event.waitUntil(caches.keys().then(keys=>Promise.all(
+    keys.filter(key=>key.startsWith("buildai-studio-shell-")&&key!==CACHE_NAME).map(key=>caches.delete(key))
+  )).then(()=>self.clients.claim()));
 });
 
 self.addEventListener("fetch",event=>{
@@ -16,8 +18,11 @@ self.addEventListener("fetch",event=>{
   if(url.origin!==self.location.origin||url.pathname.startsWith("/api/")||url.pathname.startsWith("/app/"))return;
 
   if(request.mode==="navigate"){
-    event.respondWith(fetch(request).then(response=>{
-      if(response.ok)caches.open(CACHE_NAME).then(cache=>cache.put(url.pathname,response.clone()));
+    event.respondWith(fetch(request).then(async response=>{
+      if(response.ok){
+        const cache=await caches.open(CACHE_NAME);
+        await cache.put(url.pathname,response.clone());
+      }
       return response;
     }).catch(async()=>{
       return (await caches.match(url.pathname))||(await caches.match("/offline.html"));
@@ -25,8 +30,14 @@ self.addEventListener("fetch",event=>{
     return;
   }
 
-  event.respondWith(caches.match(request).then(cached=>cached||fetch(request).then(response=>{
-    if(response.ok)caches.open(CACHE_NAME).then(cache=>cache.put(request,response.clone()));
+  event.respondWith((async()=>{
+    const cached=await caches.match(request);
+    if(cached)return cached;
+    const response=await fetch(request);
+    if(response.ok){
+      const cache=await caches.open(CACHE_NAME);
+      await cache.put(request,response.clone());
+    }
     return response;
-  })));
+  })());
 });
