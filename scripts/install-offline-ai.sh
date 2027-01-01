@@ -12,7 +12,7 @@ case "$(uname -m)" in
   *) echo "Unsupported CPU architecture: $(uname -m)" >&2; exit 1 ;;
 esac
 
-if ! command -v cmake >/dev/null 2>&1 || ! command -v git >/dev/null 2>&1 || ! command -v curl >/dev/null 2>&1; then
+if ! command -v cmake >/dev/null 2>&1 || ! command -v git >/dev/null 2>&1 || ! command -v curl >/dev/null 2>&1 || ! command -v c++ >/dev/null 2>&1; then
   if ! command -v apt-get >/dev/null 2>&1; then
     echo "Install cmake, git, curl and a C/C++ build toolchain, then rerun this script." >&2
     exit 1
@@ -32,7 +32,7 @@ if [ ! -d "$LLAMA_DIR/.git" ]; then
 fi
 
 echo "Building llama-server using one CPU build job..."
-cmake -S "$LLAMA_DIR" -B "$LLAMA_DIR/build" -DCMAKE_BUILD_TYPE=Release -DGGML_NATIVE=OFF
+cmake -S "$LLAMA_DIR" -B "$LLAMA_DIR/build" -DCMAKE_BUILD_TYPE=Release -DGGML_NATIVE=OFF -DLLAMA_BUILD_TESTS=OFF
 cmake --build "$LLAMA_DIR/build" --config Release --target llama-server -j1
 
 if [ ! -s "$MODEL_FILE" ]; then
