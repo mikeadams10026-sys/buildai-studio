@@ -1,7 +1,14 @@
 const express=require("express");
 const path=require("path");
 const crypto=require("crypto");
+const fs=require("fs");
+const os=require("os");
 const {Pool}=require("pg");
+const OFFLINE_MODE=String(process.env.AI_MODE||"auto").trim().toLowerCase()==="offline";
+const OFFLINE_DATA_DIR=process.env.OFFLINE_DATA_DIR||path.join(process.env.XDG_DATA_HOME||path.join(os.homedir(),".local","share"),"buildai-studio");
+const OFFLINE_STORE_FILE=path.join(OFFLINE_DATA_DIR,"offline-store.json");
+let offlineSessionSecret="";
+let offlinePersistQueue=Promise.resolve();
 const app=express();
 const PORT=process.env.PORT||3000;
 const BASE_URL=(process.env.PUBLIC_BASE_URL||"").replace(/\/$/,"");
@@ -13,7 +20,7 @@ const catalog={
   workplace:{name:"Workplace Management System"},
   farm:{name:"Farm Management System"}
 };
-const db=process.env.DATABASE_URL?new Pool({
+const db=!OFFLINE_MODE&&process.env.DATABASE_URL?new Pool({
   connectionString:process.env.DATABASE_URL,
   ssl:process.env.DATABASE_SSL==="false"?false:{rejectUnauthorized:false},
   max:5,connectionTimeoutMillis:5000
@@ -24,8 +31,47 @@ const memoryRecords=new Map();
 const memoryActivity=new Map();
 if(db)db.on("error",e=>console.error("PostgreSQL pool error:",e.message));
 
+async function persistOfflineStore(){
+  if(!OFFLINE_MODE)return;
+  const snapshot=JSON.stringify({
+    version:1,
+    sessionSecret:offlineSessionSecret,
+    orders:Array.from(memoryOrders.values()),
+    records:Array.from(memoryRecords.values()),
+    activity:Array.from(memoryActivity.values())
+  });
+  offlinePersistQueue=offlinePersistQueue.catch(()=>{}).then(async()=>{
+    await fs.promises.mkdir(OFFLINE_DATA_DIR,{recursive:true,mode:0o700});
+    const tempFile=OFFLINE_STORE_FILE+".tmp";
+    await fs.promises.writeFile(tempFile,snapshot,{encoding:"utf8",mode:0o600});
+    await fs.promises.rename(tempFile,OFFLINE_STORE_FILE);
+  });
+  await offlinePersistQueue;
+}
+
+async function loadOfflineStore(){
+  if(!OFFLINE_MODE)return;
+  await fs.promises.mkdir(OFFLINE_DATA_DIR,{recursive:true,mode:0o700});
+  try{
+    const saved=JSON.parse(await fs.promises.readFile(OFFLINE_STORE_FILE,"utf8"));
+    if(saved&&Array.isArray(saved.orders))saved.orders.forEach(item=>{if(item&&item.id)memoryOrders.set(item.id,item);});
+    if(saved&&Array.isArray(saved.records))saved.records.forEach(item=>{if(item&&item.id)memoryRecords.set(item.id,item);});
+    if(saved&&Array.isArray(saved.activity))saved.activity.forEach(item=>{if(item&&item.id)memoryActivity.set(item.id,item);});
+    if(typeof saved.sessionSecret==="string")offlineSessionSecret=saved.sessionSecret;
+  }catch(error){
+    if(error.code!=="ENOENT")throw error;
+  }
+  if(!offlineSessionSecret)offlineSessionSecret=crypto.randomBytes(32).toString("hex");
+  await persistOfflineStore();
+  console.log("Offline mode: local projects and workspace records are stored on this device.");
+}
+
 async function initDb(){
-  if(!db){console.log("No DATABASE_URL. Using temporary in-memory project storage.");return;}
+  if(!db){
+    if(OFFLINE_MODE)await loadOfflineStore();
+    else console.log("No DATABASE_URL. Using temporary in-memory project storage.");
+    return;
+  }
   try{
     await db.query("CREATE TABLE IF NOT EXISTS build_orders (id UUID PRIMARY KEY,product_type TEXT NOT NULL,product_name TEXT NOT NULL,customer_name TEXT NOT NULL,email TEXT NOT NULL,phone TEXT NOT NULL,organization TEXT NOT NULL,amount_pesewas BIGINT NOT NULL DEFAULT 0,currency TEXT NOT NULL DEFAULT 'GHS',status TEXT NOT NULL,payment_provider TEXT,paystack_reference TEXT UNIQUE,design_json JSONB,generated_html TEXT,password_salt TEXT,password_hash TEXT,created_at TIMESTAMPTZ DEFAULT NOW(),updated_at TIMESTAMPTZ DEFAULT NOW())");
     await db.query("ALTER TABLE build_orders ADD COLUMN IF NOT EXISTS password_salt TEXT");
@@ -42,7 +88,9 @@ function normalize(row){if(!row)return null;return{id:row.id,product_type:row.pr
 async function createProject(data){
   const item={id:crypto.randomUUID(),product_type:data.productId,product_name:catalog[data.productId].name,customer_name:data.customerName,email:data.email||"",phone:data.phone||"",organization:data.organization,status:"draft",design_json:null,generated_html:null,password_salt:null,password_hash:null,created_at:new Date().toISOString()};
   if(dbReady){try{await db.query("INSERT INTO build_orders(id,product_type,product_name,customer_name,email,phone,organization,amount_pesewas,currency,status,payment_provider) VALUES($1,$2,$3,$4,$5,$6,$7,0,'GHS','draft','none')",[item.id,item.product_type,item.product_name,item.customer_name,item.email,item.phone,item.organization]);return item;}catch(e){dbReady=false;console.error("Database write failed; using memory:",e.message);}}
-  memoryOrders.set(item.id,item);return item;
+  memoryOrders.set(item.id,item);
+  await persistOfflineStore();
+  return item;
 }
 async function getProject(id){
   if(dbReady){try{const r=await db.query("SELECT * FROM build_orders WHERE id=$1",[id]);return normalize(r.rows[0]);}catch(e){dbReady=false;console.error("Database read failed; using memory:",e.message);}}
@@ -51,6 +99,7 @@ async function getProject(id){
 async function saveProject(item){
   if(dbReady){try{await db.query("UPDATE build_orders SET design_json=$1::jsonb,generated_html=$2,status=$3,password_salt=$4,password_hash=$5,updated_at=NOW() WHERE id=$6",[item.design_json?JSON.stringify(item.design_json):null,item.generated_html,item.status,item.password_salt||null,item.password_hash||null,item.id]);return;}catch(e){dbReady=false;console.error("Database update failed; using memory:",e.message);}}
   memoryOrders.set(item.id,item);
+  await persistOfflineStore();
 }
 function capabilitiesFor(type,features){
   const common=[
@@ -172,7 +221,7 @@ function passwordHash(password,salt){
   return crypto.scryptSync(password,salt,64).toString("hex");
 }
 function sessionSecret(){
-  return process.env.SESSION_SECRET||process.env.GROQ_API_KEY||"";
+  return process.env.SESSION_SECRET||offlineSessionSecret||process.env.GROQ_API_KEY||"";
 }
 function sessionSignature(workspaceId,expires){
   return crypto.createHmac("sha256",sessionSecret()).update(workspaceId+"."+expires).digest("hex");
@@ -189,10 +238,12 @@ function hasWorkspaceSession(req,workspaceId){
   const supplied=Buffer.from(parts[2],"hex");
   return expected.length===supplied.length&&crypto.timingSafeEqual(expected,supplied);
 }
-function setWorkspaceCookie(res,workspaceId){
+function setWorkspaceCookie(res,req,workspaceId){
   const expires=String(Date.now()+7*24*60*60*1000);
   const value=workspaceId+"."+expires+"."+sessionSignature(workspaceId,expires);
-  res.setHeader("Set-Cookie","buildai_session="+encodeURIComponent(value)+"; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=604800");
+  const forwardedProto=String(req.headers["x-forwarded-proto"]||"").split(",")[0].trim();
+  const secure=req.secure||forwardedProto==="https";
+  res.setHeader("Set-Cookie","buildai_session="+encodeURIComponent(value)+"; HttpOnly; "+(secure?"Secure; ":"")+"SameSite=Strict; Path=/; Max-Age=604800");
 }
 function validCollection(value){
   return typeof value==="string"&&/^[a-z0-9_-]{1,60}$/.test(value);
@@ -214,6 +265,7 @@ async function logWorkspaceActivity(workspaceId,action,collection,recordId,summa
     }catch(e){console.error("Could not write workspace activity:",e.message);}
   }
   memoryActivity.set(event.id,event);
+  await persistOfflineStore();
 }
 function workspaceLoginPage(workspace){
   const rawName=String(workspace.design_json&&workspace.design_json.systemName||workspace.organization||workspace.product_name);
@@ -228,7 +280,7 @@ app.use(express.json({limit:"2mb"}));
 app.use(express.static(path.join(__dirname,"public")));
 app.get("/api/health",(req,res)=>{
   const ai=getAiConfig();
-  return res.json({ok:true,databaseReady:dbReady,storageMode:dbReady?"postgresql":"temporary-memory",aiConfigured:!ai.error,aiMode:ai.mode,aiModel:ai.model||null,paymentsRequired:false});
+  return res.json({ok:true,databaseReady:dbReady,storageMode:dbReady?"postgresql":(OFFLINE_MODE?"persistent-local":"temporary-memory"),aiConfigured:!ai.error,aiMode:ai.mode,aiModel:ai.model||null,paymentsRequired:false});
 });
 app.get("/api/ai/health",async(req,res)=>{
   const ai=getAiConfig();
@@ -242,6 +294,17 @@ app.get("/api/ai/health",async(req,res)=>{
   }
 });
 app.get("/api/catalog",(req,res)=>res.json({products:Object.entries(catalog).map(([id,p])=>({id,name:p.name}))}));
+
+app.get("/api/orders",async(req,res)=>{
+  if(!OFFLINE_MODE)return res.status(404).json({error:"Not available."});
+  const projects=Array.from(memoryOrders.values())
+    .sort((a,b)=>new Date(b.created_at||0)-new Date(a.created_at||0))
+    .map(item=>({
+      id:item.id,productId:item.product_type,productName:item.product_name,
+      organization:item.organization,status:item.status,createdAt:item.created_at
+    }));
+  return res.json({projects});
+});
 
 app.post("/api/orders",async(req,res)=>{
   try{
@@ -359,7 +422,7 @@ app.post("/api/orders/:id/deploy",async(req,res)=>{
   try{
     const o=await getProject(req.params.id);
     if(!o||!o.generated_html)return res.status(409).json({error:"Develop your management system first, then deploy it."});
-    if(!dbReady)return res.status(503).json({error:"Secure publishing needs a working PostgreSQL connection so your workplace data and password are saved safely. Fix DATABASE_URL in Render, then try Deploy again."});
+    if(!dbReady&&!OFFLINE_MODE)return res.status(503).json({error:"Secure online publishing needs a working PostgreSQL connection. Offline mode can publish a private workspace on this device."});
     const password=String(req.body&&req.body.password||"");
     if(password.length<8||password.length>128)return res.status(400).json({error:"Choose a workspace password with at least 8 characters."});
     const salt=crypto.randomBytes(16).toString("hex");
@@ -387,7 +450,7 @@ app.post("/api/workspaces/:id/login",async(req,res)=>{
     const password=String(req.body&&req.body.password||"");
     const expected=Buffer.from(workspace.password_hash,"hex"),actual=Buffer.from(passwordHash(password,workspace.password_salt),"hex");
     if(expected.length!==actual.length||!crypto.timingSafeEqual(expected,actual))return res.status(401).json({error:"That password is not correct."});
-    setWorkspaceCookie(res,workspace.id);
+    setWorkspaceCookie(res,req,workspace.id);
     await logWorkspaceActivity(workspace.id,"login","system",null,"Workspace signed in");
     return res.json({ok:true});
   }catch(e){console.error("Workspace login:",e);return res.status(500).json({error:"Could not sign in. Please try again."});}
