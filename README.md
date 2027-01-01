@@ -68,9 +68,12 @@ Open **http://localhost:3000**. The launcher starts the local model server on 12
 ### Important limits
 
 - The public Render website cannot use a model installed on your Chromebook. For offline generation, run this repository locally and open the localhost address above.
+- The first installation needs internet access. After dependencies and the model have been downloaded, generation runs locally without Groq, an API key, PostgreSQL or internet access.
+- The browser caches the main BuildAI Studio pages as an installable app shell. The local Node server and local model server must still be running for project creation and AI generation.
 - The small local model is designed for low-memory computers. It can produce simpler prototypes and may be less capable than the online model.
-- Local projects use the existing in-memory fallback when no PostgreSQL database is configured. Export important generated HTML files before stopping the local server.
-- Publishing a workspace online still requires a working PostgreSQL database and an internet connection.
+- In offline mode, BuildAI Studio deliberately bypasses PostgreSQL and saves projects, generated HTML, workspace passwords, records and history to a private JSON data file under `~/.local/share/buildai-studio/offline-store.json` (or `$XDG_DATA_HOME/buildai-studio`). Data remains available after the app restarts.
+- Offline Deploy publishes a password-protected workspace on the local computer. It is available only while the local server is running and is not a public website.
+- Publishing a workspace to a public online URL still requires a working PostgreSQL database and an internet connection.
 - Keep the model files out of GitHub; the installer stores them outside the repository.
 
 ## Generated workspace editing and history
