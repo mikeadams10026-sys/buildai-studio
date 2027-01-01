@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-DATA_ROOT="\${XDG_DATA_HOME:-$HOME/.local/share}/buildai-studio/offline-ai"
-LLAMA_DIR="\${BUILDIAI_LLAMA_DIR:-$HOME/projects/llama.cpp}"
+DATA_ROOT="${XDG_DATA_HOME:-$HOME/.local/share}/buildai-studio/offline-ai"
+LLAMA_DIR="${BUILDIAI_LLAMA_DIR:-$HOME/projects/llama.cpp}"
 MODEL_DIR="$DATA_ROOT/models"
 MODEL_FILE="$MODEL_DIR/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf"
 MODEL_URL="https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF/resolve/main/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf"
