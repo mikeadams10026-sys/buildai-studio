@@ -1,0 +1,13 @@
+{
+  "name":"BuildAI Studio",
+  "short_name":"BuildAI",
+  "description":"Build management systems online or with a local AI model.",
+  "start_url":"/",
+  "scope":"/",
+  "display":"standalone",
+  "background_color":"#0d1421",
+  "theme_color":"#0d1421",
+  "icons":[
+    {"src":"/icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}
+  ]
+}
