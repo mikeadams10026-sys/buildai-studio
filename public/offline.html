@@ -9,19 +9,20 @@
 <h1>Run BuildAI Studio offline.</h1>
 <p>Install a compact coding model on your own Linux computer. After the first download and setup, the local AI can create management-system prototypes without calling Groq or another cloud AI service.</p>
 <div class="panel"><h2>Before you begin</h2>
-<p>This setup is intended for Debian/Ubuntu Linux, including the Linux environment on a Chromebook. The model download is about 491 MB. You need internet once to download the source code, Node packages and model file; model generation then runs locally.</p>
+<p>This setup is intended for Debian/Ubuntu Linux, including the Linux environment on a Chromebook. The model download is about 491 MB. You need internet once to download the source code, Node packages, llama.cpp and model file; model generation then runs locally. BuildAI Studio keeps local projects, generated systems, workspace passwords and records in a private data file under your Linux home folder.</p>
 <p class="note">The Render website at buildai-studio.onrender.com cannot run the model on your Chromebook. Offline generation requires the local copy of this repository and the localhost address.</p></div>
 <div class="panel">
 <div class="step"><span class="number">1</span><div><h2>Get the repository</h2><pre>git clone https://github.com/mikeadams10026-sys/buildai-studio.git
 cd buildai-studio</pre><small>When the project is already cloned, open its folder and run <code>git pull</code> first.</small></div></div>
 <div class="step"><span class="number">2</span><div><h2>Install the local model</h2><pre>npm install
-npm run offline:install</pre><small>This builds llama.cpp and downloads the Qwen2.5-Coder 0.5B Q4_K_M model. It is stored outside the repository so it is not uploaded to GitHub.</small></div></div>
-<div class="step"><span class="number">3</span><div><h2>Start offline mode</h2><pre>npm run offline:start</pre><small>This starts the local model server and BuildAI Studio together.</small></div></div>
+npm run offline:install</pre><small>This builds llama.cpp and downloads the Qwen2.5-Coder 0.5B Q4_K_M model. It is stored outside the repository so it is not uploaded to GitHub. This is the one step that needs an internet connection.</small></div></div>
+<div class="step"><span class="number">3</span><div><h2>Start offline mode</h2><pre>npm run offline:start</pre><small>This starts the local model server and BuildAI Studio together. Local projects and records are saved on disk and remain available after you close and restart the app.</small></div></div>
 <div class="step"><span class="number">4</span><div><h2>Open the local studio</h2><pre>http://localhost:3000</pre><small>Choose School, Real Estate, Hospital, Church, Workplace or Farm, then develop your project. Check the AI status message in the builder.</small></div></div>
 </div>
 <div class="panel"><h2>Model details</h2>
 <p><strong>Qwen2.5-Coder-0.5B-Instruct · Q4_K_M · GGUF</strong></p>
-<p>This is a small coding model selected for low-memory computers. It is not as capable as BuildAI Studio's online model, so its offline prototypes may be simpler and may need manual editing.</p>
+<p>This is a small coding model selected for low-memory computers. It is not as capable as BuildAI Studio's online model, so its offline prototypes may be simpler and may need manual editing. The launcher uses a 2,048-token context and modest batch sizes by default to reduce memory pressure on a Chromebook.</p>
+<p>When running offline, the Deploy button publishes a password-protected workspace on your local computer. It is not a public website; other people can use it only while your computer and local server are running and they can reach that local network address.</p>
 <p><a href="https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF">View the model and licence on Hugging Face</a> · <a href="https://github.com/ggml-org/llama.cpp">llama.cpp project</a></p></div>
 <div class="actions"><a class="button" href="/">Return to BuildAI Studio</a><a class="button secondary" href="https://github.com/mikeadams10026-sys/buildai-studio">Open GitHub repository</a></div>
 </main></body></html>
